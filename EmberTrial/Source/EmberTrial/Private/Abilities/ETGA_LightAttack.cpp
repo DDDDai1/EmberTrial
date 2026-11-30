@@ -356,6 +356,13 @@ bool UETGA_LightAttack::CanAcceptComboInput() const
     return FindPlayerStageMontageInstance() != nullptr;
 }
 
+bool UETGA_LightAttack::OwnsActiveStageRootMotion(const UAnimInstance& Anim) const
+{
+    const FAnimMontageInstance* Instance = FindPlayerStageMontageInstance();
+    return Instance && Anim.GetRootMotionMontageInstance() == Instance &&
+           !Instance->IsRootMotionDisabled();
+}
+
 // 三个阶段都可在命中结束后取消；不要求还有下一段，不能复用HasNextStage门控。
 bool UETGA_LightAttack::CanCancelIntoDodge() const
 {

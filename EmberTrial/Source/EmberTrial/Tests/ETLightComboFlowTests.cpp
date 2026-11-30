@@ -5,6 +5,7 @@
 #include "Abilities/Effects/ETRelicEquipmentEffect.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "UObject/StrongObjectPtr.h"
+#include "Animation/ETANS_AttackWindow.h"
 #include "Animation/ETANS_ComboWindow.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -125,6 +126,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
             Fixture.ForwardErrorMessages(this);
             return false;
         }
+        constexpr float StepSeconds = .01f;
         auto Step = [&Fixture, Body, Target]()
         {
             // Geometry fixture: stay in reach of each different right-hand pose.
@@ -132,11 +134,11 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
             const FVector Hand = Body->GetMesh()->GetSocketLocation(FName(TEXT("hand_r")));
             Target->SetActorLocation(FVector(Hand.X, Hand.Y, Target->GetActorLocation().Z), false,
                                      nullptr, ETeleportType::TeleportPhysics);
-            return Fixture.TickTestWorld(.01f);
+            return Fixture.TickTestWorld(StepSeconds);
         };
         auto Advance = [&Step](float Seconds)
         {
-            for (int32 I = 0; I < FMath::CeilToInt(Seconds / .01f); ++I)
+            for (int32 I = 0; I < FMath::CeilToInt(Seconds / StepSeconds); ++I)
             {
                 if (!Step())
                 {
@@ -147,7 +149,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         };
         auto Until = [&Step](auto Predicate, float Limit)
         {
-            for (int32 I = 0; I < FMath::CeilToInt(Limit / .01f) && !Predicate(); ++I)
+            for (int32 I = 0; I < FMath::CeilToInt(Limit / StepSeconds) && !Predicate(); ++I)
             {
                 if (!Step())
                 {
@@ -260,7 +262,17 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
 
         // Player stage context must reject both requests without buffering a retry.
         Reset();
-        if (!Start() || !Until([&Position]() { return Position() >= .48f; }, 1.0f))
+        if (!Start())
+        {
+            return false;
+        }
+        const FAnimNotifyEvent* HitWindow = Attack->ActiveMontage->Notifies.FindByPredicate(
+            [](const FAnimNotifyEvent& Event)
+            { return IsValid(Event.NotifyStateClass) && Event.NotifyStateClass->IsA<UETANS_AttackWindow>(); });
+        if (!TestNotNull(TEXT("First stage hit window"), HitWindow) ||
+            !Until([&Position, HitWindow]()
+                   { return Position() >= HitWindow->GetTime() + HitWindow->GetDuration(); },
+                   1.0f))
         {
             return false;
         }
@@ -324,7 +336,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         CheckDamage(1);
 
         Reset();
-        if (!Start() || !Until([&Position]() { return Position() >= .48f; }, 1.0f))
+        if (!Start() || !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f))
         {
             return false;
         }
@@ -406,13 +418,34 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         CheckDamage(1);
 
         Reset();
-        if (!Start() || !Until([&Position]() { return Position() >= .48f; }, 1.0f))
+        if (!Start())
         {
             return false;
         }
+        const FAnimNotifyEvent* ComboWindow = Attack->ActiveMontage->Notifies.FindByPredicate(
+            [](const FAnimNotifyEvent& Event)
+            { return IsValid(Event.NotifyStateClass) && Event.NotifyStateClass->IsA<UETANS_ComboWindow>(); });
+        if (!TestNotNull(TEXT("First stage combo window"), ComboWindow))
+        {
+            return false;
+        }
+        const float ComboStart = ComboWindow->GetTime();
+        const float BurstAt = ComboStart - .5f * Attack->ComboBufferSeconds;
+        if (!Until([&Position, BurstAt]() { return Position() >= BurstAt; }, 1.0f) ||
+            !TestTrue(TEXT("Burst precedes opening by at least one tick and fits the buffer"),
+                      !Attack->bComboWindowOpen && !Attack->bComboWindowPassed &&
+                          ComboStart - Position() >= StepSeconds &&
+                          ComboStart - Position() < Attack->ComboBufferSeconds))
+        {
+            return false;
+        }
+        AddInfo(FString::Printf(TEXT("Combo opens at %.3fs; burst sampled at %.3fs"),
+                               ComboStart, Position()));
         for (int32 I = 0; I < 5; ++I)
         {
             TestTrue(TEXT("Burst updates one slot"), Body->RequestLightAttack());
+            TestTrue(TEXT("Burst leaves exactly one pending buffer"),
+                     Attack->bHasBufferedInput && !Attack->bTransitionPending);
         }
         if (!Until([Attack]() { return Attack->ActiveStageIndex == 1; }, .6f))
         {
@@ -503,7 +536,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         const FActiveGameplayEffectHandle EquipmentHandle =
             ASC->ApplyGameplayEffectSpecToSelf(*EquipmentSpec.Data.Get());
         if (!TestTrue(TEXT("Equipment effect active"), EquipmentHandle.IsValid()) ||
-            !Start() || !Until([&Position]() { return Position() >= .48f; }, 1.0f))
+            !Start() || !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f))
         {
             return false;
         }
@@ -513,7 +546,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
                       ASC->RemoveActiveGameplayEffect(EquipmentHandle)) ||
             !Body->RequestLightAttack() ||
             !Until([Attack]() { return Attack->ActiveStageIndex == 1; }, .6f) ||
-            !Until([&Position]() { return Position() >= .48f; }, 1.0f) ||
+            !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f) ||
             !Body->RequestLightAttack() ||
             !Until([Attack]() { return Attack->ActiveStageIndex == 2; }, .6f) || !Idle())
         {

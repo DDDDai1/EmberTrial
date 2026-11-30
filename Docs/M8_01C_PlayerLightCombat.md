@@ -2,9 +2,9 @@
 
 让三段轻击在正式游戏镜头下可辨认。第一段用紧凑横切起手，第二段从另一侧回身上挑，第三段用下劈收势。三段一起制作和验收，因为连续播放时的握刀位置、重心和收招方向决定接缝是否自然。沿用 M8-01B 已验收的玩家骨架和移动蓝图。[M8-01B 验收](Reports/M8_01B_Verification.md)
 
-**用户手感验收通过。** 2026-11-30 的反馈与证据已归档。当前进入脚步推进的正式路线本地接入。第 4 节的动画采样与回归来自 UE 5.5.4，第 5 节包含 UE 5.9 的后续记录。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md) · [UE 5.9 迁移记录](UE59_Migration.md)
+**用户手感与本地副本正式路线通过复验。** 恢复闪避和连段测试的采样时机已完成内置复验，当前待用户窄复验。第 4 节的动画采样与回归来自 UE 5.5.4，第 5 节包含 UE 5.9 的后续记录。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md) · [当前补修](M8_01C_RootMotionRecovery.md)
 
-在内容浏览器打开 `/Game/EmberTrial/Tests/Animation/L_ET_LightComboProbe`，从默认 Player Start 开始。此图使用新版动画，正式地图沿用上一套动画。地面移动接轻击的输入修正已进入共用能力。
+在内容浏览器打开 `/Game/EmberTrial/Tests/Animation/L_ET_LightComboProbe`，从默认 Player Start 开始查看原创候选。公开主线的正式地图沿用上一套动作，本地正式路线副本已接入脚步推进。地面移动接轻击的输入修正已进入共用能力。
 
 ## 1. 正式资产基线
 

@@ -6,6 +6,7 @@
 #include "Abilities/ETGameplayTags.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "UObject/StrongObjectPtr.h"
+#include "Animation/ETANS_AttackWindow.h"
 #include "Animation/ETANS_ComboWindow.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -244,7 +245,7 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
                    Advance(.25f);
         };
         // ---- 等待真实段 / 恢复窗口；不把能力私有状态写成测试期望值 ----
-        auto EnterRecovery = [&Start, &Until, &Position, Body, Attack](int32 Stage)
+        auto EnterRecovery = [&Start, &Until, Body, Attack](int32 Stage)
         {
             if (!Start())
             {
@@ -252,7 +253,7 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
             }
             for (int32 I = 0; I < Stage; ++I)
             {
-                if (!Until([&Position]() { return Position() >= .48f; }, 1.0f) ||
+                if (!Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f) ||
                     !Body->RequestLightAttack() ||
                     !Until([Attack, I]() { return Attack->ActiveStageIndex == I + 1; }, .6f))
                 {
@@ -336,6 +337,35 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
         CheckDamage(1);
         TestFalse(TEXT("No delayed dodge after early refusal"), Dodge->IsActive());
 
+        Reset();
+        if (!Start())
+        {
+            return false;
+        }
+        const FAnimNotifyEvent* HitWindow = Attack->ActiveMontage->Notifies.FindByPredicate(
+            [](const FAnimNotifyEvent& Event)
+            { return IsValid(Event.NotifyStateClass) && Event.NotifyStateClass->IsA<UETANS_AttackWindow>(); });
+        if (!TestNotNull(TEXT("First stage hit window"), HitWindow) ||
+            !Until([&Position, HitWindow]() { return Position() >= HitWindow->GetTime() + .02f; },
+                   1.0f))
+        {
+            return false;
+        }
+        TestTrue(TEXT("Request is inside the real hit window"),
+                 Position() < HitWindow->GetTime() + HitWindow->GetDuration());
+        const uint32 HitSerial = Attack->ActiveTraceSerial;
+        TestFalse(TEXT("Hit window dodge refused"), Body->RequestDodge());
+        TestTrue(TEXT("Hit window refusal preserves attack and trace"),
+                 Attack->IsActive() && Attack->ActiveTraceSerial == HitSerial);
+        TestEqual(TEXT("Hit window refusal costs nothing"), ASC->GetNumericAttribute(Stamina),
+                  100.0f);
+        if (!Idle())
+        {
+            return false;
+        }
+        CheckDamage(1);
+        TestFalse(TEXT("Hit window refusal does not queue a dodge"), Dodge->IsActive());
+
         // 三段逐段交接；强持有旧Task后注入迟到结束，不能结束新能力。
         for (int32 Stage = 0; Stage < 3; ++Stage)
         {
@@ -347,10 +377,19 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
             TStrongObjectPtr<UAbilityTask_PlayMontageAndWait> RetiredTask(
                 Attack->MontageTask.Get());
             UAnimMontage* RetiredMontage = Attack->ActiveMontage;
+            UAnimInstance* Anim = Body->GetMesh()->GetAnimInstance();
+            if (RetiredMontage->HasRootMotion())
+            {
+                TestTrue(TEXT("Recovery owns the real animation root motion"),
+                         Attack->OwnsActiveStageRootMotion(*Anim));
+            }
+            const FVector DodgeStart = Body->GetActorLocation();
             if (!TestNotNull(TEXT("Old task retained"), RetiredTask.Get()) || !DodgeNow())
             {
                 return false;
             }
+            TestNull(TEXT("Retired montage clears its root motion owner"),
+                     Anim->GetRootMotionMontageInstance());
             RetiredTask->OnMontageBlendingOut(RetiredMontage, true);
             RetiredTask->OnMontageEnded(RetiredMontage, true);
             TestTrue(TEXT("Stale task cannot clear dodge owner"),
@@ -360,6 +399,9 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
                 return false;
             }
             CheckDamage(Stage + 1);
+            TestTrue(TEXT("Handoff travels exactly the configured dodge distance"),
+                     FMath::Abs(FVector::Dist2D(DodgeStart, Body->GetActorLocation()) -
+                                Dodge->DodgeDistance) <= 1.0f);
             TestFalse(TEXT("No protection after normal completion"),
                       ASC->HasMatchingGameplayTag(ETGameplayTags::State_Invulnerable));
             TestFalse(TEXT("No remaining movement source"),
@@ -373,6 +415,30 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
         }
         // ---- 预检失败必须保留原攻击，而不是先取消攻击再发现不可闪避 ----
         const uint32 PreservedSerial = Attack->ActiveTraceSerial;
+        UCharacterMovementComponent* Move = Body->GetCharacterMovement();
+        const TSharedPtr<FRootMotionSource_ConstantForce> OutsideSource =
+            MakeShared<FRootMotionSource_ConstantForce>();
+        OutsideSource->InstanceName = TEXT("ETExternalRecoveryTest");
+        OutsideSource->AccumulateMode = ERootMotionAccumulateMode::Additive;
+        OutsideSource->Force = FVector::ZeroVector;
+        OutsideSource->Duration = 1.0f;
+        const uint16 OutsideID = Move->ApplyRootMotionSource(OutsideSource);
+        if (!TestTrue(TEXT("External source is active"),
+                      OutsideID != static_cast<uint16>(ERootMotionSourceID::Invalid) &&
+                          Move->CurrentRootMotion.HasActiveRootMotionSources()))
+        {
+            return false;
+        }
+        TestFalse(TEXT("External root motion blocks recovery dodge"), Body->RequestDodge());
+        TestTrue(TEXT("External source refusal preserves both owners"),
+                 Move->GetRootMotionSourceByID(OutsideID) == OutsideSource &&
+                     Attack->IsActive() && Attack->ActiveTraceSerial == PreservedSerial);
+        TestEqual(TEXT("External source refusal costs nothing"), ASC->GetNumericAttribute(Stamina),
+                  100.0f);
+        TestFalse(TEXT("External source refusal grants no protection"),
+                  ASC->HasMatchingGameplayTag(ETGameplayTags::State_Invulnerable));
+        Move->RemoveRootMotionSourceByID(OutsideID);
+
         ASC->SetNumericAttributeBase(Stamina, 0.0f);
         TestFalse(TEXT("Unaffordable dodge refused"), Body->RequestDodge());
         TestTrue(TEXT("Insufficient stamina preserves attack"), Attack->IsActive());

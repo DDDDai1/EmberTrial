@@ -217,11 +217,18 @@ bool UETGA_Dodge::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
             : nullptr;
     const bool bRecovery = IsValid(Attack) && Attack->CanCancelIntoDodge();
     UAnimInstance* Anim = ActorInfo->GetAnimInstance();
+    // HasRootMotionSources includes montage root motion. Only the recovery stage's
+    // own montage may hand off; an active gameplay movement source always blocks.
+    const bool bCanTakeOverMovement =
+        IsValid(Movement) &&
+        (!Movement->HasRootMotionSources() ||
+         (bRecovery && IsValid(Anim) && !Movement->CurrentRootMotion.HasActiveRootMotionSources() &&
+          Attack->OwnsActiveStageRootMotion(*Anim)));
     return IsValid(Body) && Body->GetCombatTeam() == EETCombatTeam::Player && IsValid(PC) &&
            PC->IsLocalController() && PC->GetPawn() == Body && !PC->IsMoveInputIgnored() &&
            (Body->IsFormalActionIdle() || bRecovery) &&
-           (!Practice || Practice->IsPracticeActionIdle()) && IsValid(Movement) &&
-           Movement->IsMovingOnGround() && !Movement->HasRootMotionSources() &&
+           (!Practice || Practice->IsPracticeActionIdle()) && bCanTakeOverMovement &&
+           Movement->IsMovingOnGround() &&
            !Body->GetVelocity().ContainsNaN() && HasValidMovementConfiguration() &&
            HasValidInvulnerabilityConfiguration() &&
            !Body->GetDodgeWorldDirection().IsNearlyZero() && IsValid(Anim) &&

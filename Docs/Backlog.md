@@ -193,7 +193,7 @@
 | M7-06A | [灰烬短刃命中音效](Reports/M7_06A_Verification.md) | 助手接入，用户实机试听 | 完成 | 单次扣血、连击听感、音乐和音效路由通过，实机 15 分钟。 |
 | M7-07 | [Win64 Shipping 发布候选](Reports/M7_07_Verification.md) | 助手构建，用户实机验收 | 完成 | 60 项自动化、UAT 和三轮实机通过。跨进程恢复 B、重试、胜利与重开正常。手动 10 分钟，等待 2 分钟。 |
 | UE 5.9 迁移 | [UE 5.9 Preview 2 迁移](UE59_Migration.md) | 你安装引擎，我负责迁移验证 | 完成 | 双目标构建、三模块索引、75 资产、60 项自动化、正式路线与开发包验证通过，主工程已同步 |
-| M8-01 | [动作模块](M8_Roadmap.md#m8-01-动作模块) | 共同 | 进行中 | [A 玩家移动基准](M8_01A_PlayerLocomotion.md)、[B 玩家移动与锁定步态](Reports/M8_01B_Verification.md)与 [C 三段轻击手感](Reports/M8_01C_Verification.md)已验收。当前进行 [C 正式路线本地接入](M8_01C_FormalRouteIntegration.md)，随后进入其余玩家及敌人动作。 |
+| M8-01 | [动作模块](M8_Roadmap.md#m8-01-动作模块) | 共同 | 进行中 | [A 玩家移动基准](M8_01A_PlayerLocomotion.md)、[B 玩家移动与锁定步态](Reports/M8_01B_Verification.md)与 [C 三段轻击和正式路线](Reports/M8_01C_Verification.md)已通过用户复验。当前 [C 根运动恢复闪避及连段测试](M8_01C_RootMotionRecovery.md)已通过内置复验，待用户窄复验。随后进入其余玩家及敌人动作。 |
 | M8-02 | [关卡地形与空间](M8_Roadmap.md#m8-02-关卡地形与空间) | 共同 | 待开始 | 不规则地形、掩体与地标，贯通导航、战斗和 A/B 存档。 |
 | M8-03 | [人物模型](M8_Roadmap.md#m8-03-人物模型) | 共同 | 待开始 | 四类角色的新外观、骨架接入与动作复验。 |
 | M8-04 | [武器模型、动作与命中](M8_Roadmap.md#m8-04-武器模型动作与命中) | 共同 | 待开始 | 玩家短刃、三段刀刃轨迹和真实判定。验收后提醒即将开始整体收尾。 |
@@ -228,4 +228,4 @@
 
 ## 当前批次 Commit / Push（固定放在最后）
 
-UE 内置 Codex 负责本批文档提交。[本次提交清单](M8_01C_FormalRouteIntegration.md#5-commit--push)
+UE 内置 Codex 负责补修提交。[本次提交清单](M8_01C_RootMotionRecovery.md#5-commit--push)

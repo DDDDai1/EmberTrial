@@ -8,15 +8,26 @@
 | 动作与手感 | 横切、上挑、下劈可辨。接缝、横切左手、单击收刀、第三段右髋、脚步、重心与力度感均正常。此前原地 Fab 对照中第二段的短暂穿模已接受，测量保留在操作指南第 5.3 节。 |
 | 移动起手 | 普通跑、冲刺和锁定横移能接轻击，持键与松键后恢复正常。 |
 | 战斗回归 | 三段真实伤害、命中声、空挥、遮挡、连段、恢复期闪避、受击与暂停正常。 |
-| 录像与回归 | 用户反馈候选斜侧与游戏镜头录像、正式应用后的短查及五项自动化均正常。本次回复未附录像具体路径或该轮五项日志。 |
+| 录像与回归 | 用户在候选验收时反馈候选录像、短查及五项自动化正常。该轮未附录像具体路径或五项日志，正式路线副本另有可核对的独立结果。 |
 
 ## 证据与接入状态
 
 - `EmberTrial/Saved/Logs/EmberTrial.log` 记录了 `L_ET_FabFootAdvanceProbe` 中的键鼠试玩，角色 `BP_ETFabFootAdvanceProbe` 播放 `AM_ET_FabAdvance_01/02/03`。`EmberTrial/Saved/M8_01C_FootAdvance/LockedNormalSummary.json` 记录候选三段累计前移 **75.77 cm**、横向漂移为 **0**、收招后速度为 **0**。候选有效三击的目标生命为 **100→75→50→25**。
 - 本轮编辑器日志可独立核对 `Combo.Flow` 和 `Combo.RecoveryDodge` 两项 Success。`Artifacts/M8_01C/CandidateAutomation.log` 可核对 11 月 28 日旧候选五项 Success。该日志对应此前的自制动作候选。[五项测试名称](../M8_01C_PlayerLightCombat.md#4-实施检查)
 - `Artifacts/M8_01C/LightCombo_Side.mp4` 和 `LightCombo_Locked.mp4` 为已找到的旧候选录像。最新脚步推进版录像具体路径待归档。
-- 正式 `GA_ET_LightAttack` 和 `AM_ET_Light_01/02/03` 四个文件的磁盘 SHA-256 均与 `440c13c` 的 Git LFS 指针一致。用户的正式短查反馈已记录，当前磁盘未见正式资产已保存接入的证据。后续在本地副本验证正式路线，公开主线继续使用当前可获取的资源。[正式路线接入任务](../M8_01C_FormalRouteIntegration.md)
+- 公开主线的正式轻击资源沿用 `440c13c` 的引用。含 Fab 脚步推进的正式路线接入已保存于本地副本。[正式路线执行记录](../M8_01C_FormalRouteIntegration.md#执行结果由-ue-内置-codex-填写)
+
+## 正式路线接入复验（2026-12-01）
+
+用户于 **01:17** 从 `Artifacts/M8_01C_FormalLocal/Attempt01/EmberTrial/EmberTrial.uproject` 启动 UE 编辑器，手动复验 **50 分钟**。正式路线三段、脚步推进、移动恢复、墙边、暂停，以及 Retry 后再次轻击均正常，未报告可见问题。
+
+- 副本的 `Saved/Logs/EmberTrial.log` 在本地 **01:15** 记录 `L_ET_TrialRoute` 和正式 `BP_ThirdPersonCharacter` 完整播放 `AM_ET_FabAdvance_01/02/03`，并记录多次实际扣血。三段各结算一次、墙边截停、暂停和 Retry 的专项证据已由内置 Codex 记录在副本的 `FormalRoute_UE59_Final.log` 与 `Saved/FormalRouteEvidence/route_final.json`。
+- 用户复验所列范围通过。副本的新进程自动化实际为 **3/5 通过**。`Combo.Flow` 固定 0.48 秒的连点采样已落入新版连段窗，`Combo.RecoveryDodge` 暴露了动画根运动阻断恢复闪避的回归。公开基线对照中这两项通过。两项补修与窄复验完成后再关闭 M8-01C。[补修操作指南](../M8_01C_RootMotionRecovery.md)
+
+## 根运动恢复闪避补修（2026-12-01）
+
+主工程与同一脚步推进副本的五项自动化均通过。副本正式路线的命中期闪避拒绝，恢复期交接后体力只扣 **25**，实际闪避 **150.05 cm** 且收招停稳。用户第 4 节窄复验待完成。[补修执行记录](../M8_01C_RootMotionRecovery.md#3-内置-codex-构建与复验)
 
 ## Commit / Push
 
-由 UE 内置 Codex 按正式路线接入任务第 5 节核对范围并提交本报告。验收状态和实测结果可纳入公开文档提交。[提交清单](../M8_01C_FormalRouteIntegration.md#5-commit--push)
+正式路线接入执行记录已本地提交于 `f59d5f1`。本次用户复验记录由 UE 内置 Codex 随补修提交。[当前提交清单](../M8_01C_RootMotionRecovery.md#5-commit--push)

@@ -6,6 +6,7 @@
 #include "ETGA_LightAttack.generated.h"
 
 class AEmberTrialCharacter;
+class UAnimInstance;
 class UAnimMontage;
 class UAnimNotifyState;
 class UAnimSequenceBase;
@@ -53,6 +54,8 @@ public:
     // 输入只更新一个有世界时间期限的槽位，不为连点建立队列。
     bool TryBufferComboInput();
     bool CanCancelIntoDodge() const;
+    // Only the current, ASC-owned stage instance can hand off animation root motion.
+    bool OwnsActiveStageRootMotion(const UAnimInstance& Anim) const;
     void HandleComboWindow(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
                            int32 MontageInstanceID, UAnimNotifyState* WindowToken, bool bOpen);
 
