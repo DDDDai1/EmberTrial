@@ -2,7 +2,7 @@
 
 让三段轻击在正式游戏镜头下可辨认。第一段用紧凑横切起手，第二段从另一侧回身上挑，第三段用下劈收势。三段一起制作和验收，因为连续播放时的握刀位置、重心和收招方向决定接缝是否自然。沿用 M8-01B 已验收的玩家骨架和移动蓝图。[M8-01B 验收](Reports/M8_01B_Verification.md)
 
-**用户验收尚未通过。** 在 UE 5.9 从第 5 节候选图复验。第 4 节的动画采样与回归记录来自 5.5.4。[UE 5.9 迁移记录](UE59_Migration.md)
+**用户手感验收通过。** 2026-11-30 的反馈与证据已归档。当前进入脚步推进的正式路线本地接入。第 4 节的动画采样与回归来自 UE 5.5.4，第 5 节包含 UE 5.9 的后续记录。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md) · [UE 5.9 迁移记录](UE59_Migration.md)
 
 在内容浏览器打开 `/Game/EmberTrial/Tests/Animation/L_ET_LightComboProbe`，从默认 Player Start 开始。此图使用新版动画，正式地图沿用上一套动画。地面移动接轻击的输入修正已进入共用能力。
 
@@ -46,7 +46,7 @@
 - 测试关卡放训练目标，先在旧动作能命中的同一距离做对照。统计前方站定目标的生命变化和每段攻击 Serial。近身、边缘、空挥和墙后各测一次。用 Trace 调试和侧视慢放对照扣血时刻与刀的可见轨迹，结束后恢复 Draw Debug。
 - 单点停一段、主动停在二段、三段完整接续各测一轮。长按左键只发出起始输入。用一次提前输入和一次窗口内输入核对第二、三段。第 18 帧附近接入时检查手腕、右肩和刀尖方向是否突变。
 - 在第 1、2、3 段的命中窗内与收招期各测试闪避。命中窗内拒绝，命中结束后的恢复期能取消，体力只扣一次 25，旧段不能接着播放或继续命中。另测受击中断和 P 暂停恢复。
-- 第 5 节的候选检查通过后，将对应序列应用到正式 `AM_ET_Light_01/02/03`，保留原 Montage 路径。用新进程重开核对引用和通知，再跑正式路线与以下自动化。直接在编辑器执行下列命令会加载正式能力。此次候选回归另开进程，在内存中给正式能力装入三段候选 Montage。
+- 原创三段候选的回归另开进程，在内存中给正式能力装入三段候选 Montage。直接执行下列命令会加载当次工程的正式能力。脚步推进版在本地副本接入并重开核对引用，再使用相同命令回归。[正式路线接入](M8_01C_FormalRouteIntegration.md)
 
 在 UE 控制台执行完整命令。进入 Session Frontend 的 Automation 可以查看每项的结果。
 
@@ -181,18 +181,16 @@ M8-01C 用户确认上一版穿模修订，动作手感未验收。本轮只筛 
 - 首段撞墙后胶囊停在约 **11.90 cm**，该次伤害轨迹在日志中记为 `SweepBlocked`。约 **0.214 秒**受击打断时已前移 **9.13 cm**，打断后采样未记录到额外前移。
 - 证据位于工程 `Saved/M8_01C_FootAdvance`。`Build.json` 保存根骨曲线数据，`LockedNormalSummary.json` 为最终正常速度结果，`Runtime.json`、`Sprint.json`、`Wall.json` 和 `Interrupted.json` 为其他实机记录。
 
-用户复验时按 Play。先在空地单击一次并等收招，从斜侧镜头看前脚落地和角色停步是否同拍。再按 Tab 锁定，头两段命中后各停一拍点下一下。最后从稍远处按住 W + Shift，冲向目标并点一次左键。若要对照原地版，打开第 5.3 节测试图。正式动作接入等待 M8-01C 的手感验收。
+复验时按 Play。先在空地单击一次并等收招，从斜侧镜头看前脚落地和角色停步是否同拍。再按 Tab 锁定，头两段命中后各停一拍点下一下。最后从稍远处按住 W + Shift，冲向目标并点一次左键。若要对照原地版，打开第 5.3 节测试图。用户手感已通过，正式路线接入与短查见后续任务。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md)
 
 ## 6. Commit / Push
 
-候选提交纳入本指南、进度、开发任务板、M8 路线、三份重做序列、`ETGA_LightAttack.h/.cpp`、`ETLightComboFlowTests.cpp`，以及 `Tests/Animation` 下的 `L_ET_LightComboProbe`、三个 `BP_ETLightCombo*`、`GA_ET_LightComboProbe` 和三个 `AM_ET_LightProbe_*`。用户验收通过后，在正式接入提交纳入三份正式 Montage。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。
+下列为历史候选提交。原创候选包括三份重做序列、轻击能力、连段测试和 `Tests/Animation` 下的原创测试图及其依赖。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。当前接入批次由 UE 内置 Codex 按后续任务提交，公开仓只提交记录文档。[当前提交清单](M8_01C_FormalRouteIntegration.md#5-commit--push)
 
 - 候选英文 `feat(combat): rework full-body light combos and allow attacks from grounded locomotion`
 - 候选中文 `feat(combat): 重做全身三段轻击，支持地面移动中起手`
 - 若上一版候选已经提交，本轮补修英文 `fix(animation): clear the off-hand and hips during light combo recovery`
 - 对应中文 `fix(animation): 调整轻击护手与收刀轨迹，消除髋腿穿插`
-- 正式接入英文 `feat(animation): apply approved player light combo animations`
-- 正式接入中文 `feat(animation): 接入已验收的玩家三段轻击动画`
 - 免费 Fab 对照记录英文 `docs(animation): record the M8-01C free Fab animation trial`
 - 免费 Fab 对照记录中文 `docs(animation): 记录 M8-01C 免费 Fab 动作对照`
 - 本次记录提交范围为本指南、`Progress.md` 与 `AssetManifest.csv`。下载包与本地测试图留在本地。
