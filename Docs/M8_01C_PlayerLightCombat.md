@@ -2,7 +2,7 @@
 
 让三段轻击在正式游戏镜头下可辨认。第一段用紧凑横切起手，第二段从另一侧回身上挑，第三段用下劈收势。三段一起制作和验收，因为连续播放时的握刀位置、重心和收招方向决定接缝是否自然。沿用 M8-01B 已验收的玩家骨架和移动蓝图。[M8-01B 验收](Reports/M8_01B_Verification.md)
 
-**用户手感与本地副本正式路线通过复验。** 恢复闪避和连段测试的采样时机已完成内置复验，当前待用户窄复验。第 4 节的动画采样与回归来自 UE 5.5.4，第 5 节包含 UE 5.9 的后续记录。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md) · [当前补修](M8_01C_RootMotionRecovery.md)
+**M8-01C 已结项。** 用户通过手感、正式路线和恢复闪避实机复验。第 4 节的动画采样与回归来自 UE 5.5.4，第 5 节包含 UE 5.9 的后续记录。[验收报告](Reports/M8_01C_Verification.md) · [正式路线接入](M8_01C_FormalRouteIntegration.md) · [恢复闪避补修](M8_01C_RootMotionRecovery.md)
 
 在内容浏览器打开 `/Game/EmberTrial/Tests/Animation/L_ET_LightComboProbe`，从默认 Player Start 开始查看原创候选。公开主线的正式地图沿用上一套动作，本地正式路线副本已接入脚步推进。地面移动接轻击的输入修正已进入共用能力。
 
@@ -185,7 +185,7 @@ M8-01C 用户确认上一版穿模修订，动作手感未验收。本轮只筛 
 
 ## 6. Commit / Push
 
-下列为历史候选提交。原创候选包括三份重做序列、轻击能力、连段测试和 `Tests/Animation` 下的原创测试图及其依赖。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。当前接入批次由 UE 内置 Codex 按后续任务提交，公开仓只提交记录文档。[当前提交清单](M8_01C_FormalRouteIntegration.md#5-commit--push)
+下列为历史候选提交。原创候选包括三份重做序列、轻击能力、连段测试和 `Tests/Animation` 下的原创测试图及其依赖。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。本轮结项记录随 M8-01D 开发文档归档。[当前提交清单](M8_01D_PlayerCombatActions.md#6-commit--push)
 
 - 候选英文 `feat(combat): rework full-body light combos and allow attacks from grounded locomotion`
 - 候选中文 `feat(combat): 重做全身三段轻击，支持地面移动中起手`

@@ -22,12 +22,14 @@
 用户于 **01:17** 从 `Artifacts/M8_01C_FormalLocal/Attempt01/EmberTrial/EmberTrial.uproject` 启动 UE 编辑器，手动复验 **50 分钟**。正式路线三段、脚步推进、移动恢复、墙边、暂停，以及 Retry 后再次轻击均正常，未报告可见问题。
 
 - 副本的 `Saved/Logs/EmberTrial.log` 在本地 **01:15** 记录 `L_ET_TrialRoute` 和正式 `BP_ThirdPersonCharacter` 完整播放 `AM_ET_FabAdvance_01/02/03`，并记录多次实际扣血。三段各结算一次、墙边截停、暂停和 Retry 的专项证据已由内置 Codex 记录在副本的 `FormalRoute_UE59_Final.log` 与 `Saved/FormalRouteEvidence/route_final.json`。
-- 用户复验所列范围通过。副本的新进程自动化实际为 **3/5 通过**。`Combo.Flow` 固定 0.48 秒的连点采样已落入新版连段窗，`Combo.RecoveryDodge` 暴露了动画根运动阻断恢复闪避的回归。公开基线对照中这两项通过。两项补修与窄复验完成后再关闭 M8-01C。[补修操作指南](../M8_01C_RootMotionRecovery.md)
+- 用户复验所列范围通过。该轮副本的新进程自动化为 **3/5**。`Combo.Flow` 固定 0.48 秒的连点采样落入新版连段窗，`Combo.RecoveryDodge` 暴露了动画根运动阻断恢复闪避的回归。公开基线对照中这两项通过，两处差异在下轮补修解决。[补修操作指南](../M8_01C_RootMotionRecovery.md)
 
 ## 根运动恢复闪避补修（2026-12-01）
 
-主工程与同一脚步推进副本的五项自动化均通过。副本正式路线的命中期闪避拒绝，恢复期交接后体力只扣 **25**，实际闪避 **150.05 cm** 且收招停稳。用户第 4 节窄复验待完成。[补修执行记录](../M8_01C_RootMotionRecovery.md#3-内置-codex-构建与复验)
+主工程 `Main_Automation.log` 与同一脚步推进副本 `Candidate_Automation.log` 各记录 **5/5 Success**。受控路线检查中，命中期闪避被拒绝，恢复期交接后体力只扣 **25**，实际闪避 **150.05 cm** 且收招停稳。日志及测试环境见执行记录。[补修执行记录](../M8_01C_RootMotionRecovery.md#3-内置-codex-构建与复验)
+
+用户于 **02:03** 完成补修窄复验，手动用时 **30 分钟**。命中期拒绝且无补闪避、恢复期闪避且单次扣 **25**、收招停稳、正常速度三连及脚步推进均正常。副本 `Saved/Logs/EmberTrial.log` 在本地 **02:00** 记录正式玩家播放新版三段，专项交接数值见补修证据。**M8-01C 结项。** 从 M8-01D 开始打磨其他玩家战斗动作。Fab 脚步推进版继续由本地副本承载。[M8-01D 开发指南](../M8_01D_PlayerCombatActions.md)
 
 ## Commit / Push
 
-正式路线接入执行记录已本地提交于 `f59d5f1`。本次用户复验记录由 UE 内置 Codex 随补修提交。[当前提交清单](../M8_01C_RootMotionRecovery.md#5-commit--push)
+正式路线接入执行记录与恢复闪避修复分别已本地提交于 `f59d5f1` 和 `c3672a9`。最终用户验收由 UE 内置 Codex 随 M8-01D 文档归档提交。[提交清单](../M8_01D_PlayerCombatActions.md#6-commit--push)
