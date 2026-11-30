@@ -163,6 +163,26 @@ M8-01C 用户确认上一版穿模修订，动作手感未验收。本轮只筛 
 - 首段淡入调到 0.160 秒后，54 帧单击与 106 帧完整三连未检出相交。两段停手的 126 帧中，第 2 段约 **0.266 秒**检出右上臂远端与躯干相交。随后加密采样在第 2 段约 **0.333 秒**重复检出短刃与右前臂相交。采样采用 PIE 的 Quinn LOD0 和实际挂载短刃，排除正常握持。结果见工程 `Saved/M8_01C_Fab` 下的 `ShinbiSoloTuned.json`、`ShinbiAlternateChain.json`、`ShinbiAlternateDouble.json` 和 `ShinbiFocusedDouble.json`。
 - 用户试玩后确认第 2 段短暂穿模不影响体验，接受该现象。本项收口，保留现有对照动画。M8-01C 仍在进行，正式 Montage 同步与攻击位移另行安排。原始下载包和对照资产留在本地，公开提交按 [项目资源导入与授权规则](../Introduction.md#73-资源导入与授权记录)处理。来源、版本和序列哈希登记在 [AssetManifest.csv](AssetManifest.csv)。[Fab Standard License](https://www.fab.com/eula)
 
+### 5.4 跟随脚步的攻击推进（2026-11-30）
+
+在本地隔离图 `/Game/EmberTrial/Tests/Animation/FabFootAdvance/L_ET_FabFootAdvanceProbe` 试用本轮推进。沿用第 5.3 节的三段 Fab 姿势、淡入和命中／连段窗口。复制序列后只增加根骨前向平移。第 1、2 段分别根据右脚、左脚承重期间脚掌中点的后退量计算。第 3 段按左脚蹬地和右脚落地设置平滑的前向惯性段。角色胶囊由 Montage Root Motion 驱动。
+
+| 段 | 推进时段，约（秒） | 根骨累计前移（cm） |
+| --- | --- | --- |
+| 1 | 0.13–0.43，右脚承重 | 25.90 |
+| 2 | 0.23–0.40，左脚支撑 | 15.85 |
+| 3 | 0.17–0.60，蹬地至落脚 | 34.02 |
+
+轻击能力只在玩家连段且动画实例为 `Root Motion from Montages Only` 时接受带根运动的 Montage。起手保留对地面移动的接管，退段时停用旧 Montage 实例的根运动提取。
+
+- UE 5.9 Preview 2 Live Coding 编译成功。现有自动化 `EmberTrial.M2.Combo.Flow` 和 `EmberTrial.M2.Combo.RecoveryDodge` 均通过。
+- 最终保存版正常速度锁定约 100 cm 的训练目标，生命 **100→75→50→25**，胶囊总前移 **75.77 cm**，横向漂移和收招后速度均为 **0**。慢放采样的三段支撑脚前后残余位移约 **1.5 / 2.5 / 4.5 cm**，数据覆盖选定的承重时段。
+- 以 **700 cm/s** 冲刺时点击左键，新段前摇的采样速度为 **0**，首段结束累计前移 **25.89 cm**。持续按前进键，收招后恢复移动。
+- 首段撞墙后胶囊停在约 **11.90 cm**，该次伤害轨迹在日志中记为 `SweepBlocked`。约 **0.214 秒**受击打断时已前移 **9.13 cm**，打断后采样未记录到额外前移。
+- 证据位于工程 `Saved/M8_01C_FootAdvance`。`Build.json` 保存根骨曲线数据，`LockedNormalSummary.json` 为最终正常速度结果，`Runtime.json`、`Sprint.json`、`Wall.json` 和 `Interrupted.json` 为其他实机记录。
+
+用户复验时按 Play。先在空地单击一次并等收招，从斜侧镜头看前脚落地和角色停步是否同拍。再按 Tab 锁定，头两段命中后各停一拍点下一下。最后从稍远处按住 W + Shift，冲向目标并点一次左键。若要对照原地版，打开第 5.3 节测试图。正式动作接入等待 M8-01C 的手感验收。
+
 ## 6. Commit / Push
 
 候选提交纳入本指南、进度、开发任务板、M8 路线、三份重做序列、`ETGA_LightAttack.h/.cpp`、`ETLightComboFlowTests.cpp`，以及 `Tests/Animation` 下的 `L_ET_LightComboProbe`、三个 `BP_ETLightCombo*`、`GA_ET_LightComboProbe` 和三个 `AM_ET_LightProbe_*`。用户验收通过后，在正式接入提交纳入三份正式 Montage。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。
@@ -176,3 +196,6 @@ M8-01C 用户确认上一版穿模修订，动作手感未验收。本轮只筛 
 - 免费 Fab 对照记录英文 `docs(animation): record the M8-01C free Fab animation trial`
 - 免费 Fab 对照记录中文 `docs(animation): 记录 M8-01C 免费 Fab 动作对照`
 - 本次记录提交范围为本指南、`Progress.md` 与 `AssetManifest.csv`。下载包与本地测试图留在本地。
+- 攻击推进英文 `feat(combat): sync light attack advances with footfalls`
+- 攻击推进中文 `feat(combat): 让三段轻击随脚步同步推进`
+- 攻击推进提交纳入 `ETGA_LightAttack.cpp` 与本轮三份文档。经确认可以共享 Fab 衍生资产的私有仓库可一并纳入 `FabFootAdvance` 下 10 个候选资产。公开源码镜像按项目授权规则保留源码与文档。

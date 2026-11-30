@@ -22,6 +22,16 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogETLightAttack, Log, All);
 
+namespace
+{
+bool CanPlayAttackMontage(const UAnimMontage& Montage, const UAnimInstance& Anim,
+                          bool bPlayerCombo)
+{
+    return !Montage.HasRootMotion() ||
+           (bPlayerCombo && Anim.RootMotionMode == ERootMotionMode::RootMotionFromMontagesOnly);
+}
+}
+
 // ---- 默认Tag与配置契约 ----
 
 UETGA_LightAttack::UETGA_LightAttack()
@@ -76,7 +86,7 @@ bool UETGA_LightAttack::HasValidComboConfiguration() const
         const float Length = Montage->GetPlayLength();
         if (!IsValid(Montage->GetSkeleton()) ||
             Montage->GetSkeleton() != AttackMontage->GetSkeleton() || !FMath::IsFinite(Length) ||
-            Length <= 0.0f || Montage->HasRootMotion() ||
+            Length <= 0.0f ||
             !FMath::IsNearlyEqual(Montage->RateScale, 1.0f) ||
             !Montage->SlotAnimTracks.ContainsByPredicate(
                 [](const FSlotAnimationTrack& T)
@@ -292,6 +302,8 @@ bool UETGA_LightAttack::CanActivateAbility(const FGameplayAbilitySpecHandle Hand
     return !ActorInfo->AbilitySystemComponent->HasMatchingGameplayTag(
                ETGameplayTags::State_Healing) &&
            HasValidComboConfiguration() && IsValid(OpeningMontage) && IsValid(AnimInstance) &&
+            CanPlayAttackMontage(*OpeningMontage, *AnimInstance,
+                                 bEnableCombo && BodyController->IsPlayerController()) &&
            TryCalculateStageDamage(OpeningDamage, CapturedBonus, 1.0f, OpeningDamageWithBonus) &&
            IsValid(Trace) && Trace->CanStartAttack() &&
            AnimInstance->GetCurrentActiveMontage() == nullptr;
@@ -524,6 +536,12 @@ void UETGA_LightAttack::ClearStageResources()
     UAnimInstance* Anim = CurrentActorInfo ? CurrentActorInfo->GetAnimInstance() : nullptr;
     FAnimMontageInstance* Instance =
         IsValid(Anim) && OldID != INDEX_NONE ? Anim->GetMontageInstanceForID(OldID) : nullptr;
+    if (Instance && IsValid(OldMontage) && OldMontage->HasRootMotion() &&
+        !Instance->IsRootMotionDisabled())
+    {
+        // The retired stage may still blend its pose, but it no longer owns movement.
+        Instance->PushDisableRootMotion();
+    }
     if (IsValid(OldTask))
     {
         OldTask->OnCompleted.RemoveAll(this);
@@ -594,7 +612,9 @@ bool UETGA_LightAttack::StartStage(int32 Index)
     UETCombatTraceComponent* Trace = ActiveTrace.Get();
     UAnimMontage* Montage = RuntimeStages[Index].Montage;
     if (!IsValid(ASC) || !IsValid(Anim) || !IsValid(Trace) || !Trace->CanStartAttack() ||
-        !IsValid(Montage))
+        !IsValid(Montage) ||
+        !CanPlayAttackMontage(*Montage, *Anim,
+                              bEnableCombo && CurrentActorInfo->PlayerController.IsValid()))
     {
         return false;
     }
