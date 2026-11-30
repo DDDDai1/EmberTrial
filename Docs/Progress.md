@@ -1,6 +1,6 @@
 # 当前开发进度
 
-更新于 2026-11-30。**主工程已迁移到 UE 5.9 Preview 2（5.9.0-60738873）。** M8-01C 三段轻击候选防穿模修订已保存。站定单击、两段停手、三连及三种移动起手已复验，用户手感验收待完成。最近一次用户验收包为 M7-07 Win64 Shipping，5.9 迁移另有 Development 验证包。[实测与复验入口](M8_01C_PlayerLightCombat.md#5-用户验收与反馈) · [M8-01B 验收](Reports/M8_01B_Verification.md) · [M8 路线](M8_Roadmap.md) · [M7-07 验收](Reports/M7_07_Verification.md) · [UE 5.9 迁移记录](UE59_Migration.md)
+更新于 2026-11-30。**主工程已迁移到 UE 5.9 Preview 2（5.9.0-60738873）。** M8-01C 仍在进行，正式动作同步与攻击位移另行安排。上一版防穿模候选已提交，本地免费 Fab 三段轻击对照已复验锁定三连与三种移动起手。用户试玩后接受第 2 段短暂穿模，本项收口并保留现有对照动画。最近一次用户验收包为 M7-07 Win64 Shipping，5.9 迁移另有 Development 验证包。[实测与复验入口](M8_01C_PlayerLightCombat.md#5-用户验收与反馈) · [M8-01B 验收](Reports/M8_01B_Verification.md) · [M8 路线](M8_Roadmap.md) · [M7-07 验收](Reports/M7_07_Verification.md) · [UE 5.9 迁移记录](UE59_Migration.md)
 
 - 正式工程有 280 份 Source、164 个 cpp（Core 119 / UI 42 / Editor 3）、60 个自动化入口、366 份 Content。来源清单已登记路线的三份纯色材质实例、九张 PBR 贴图、两个主材质及三个 PBR 实例。
 - C2正式工程500条、峰值6个活动条目、每面板最多12个实例、156次复用。两轮清理与正式六件P重开通过。

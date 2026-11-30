@@ -140,6 +140,29 @@ UE 5.9 候选图复现了三角面相交。第 1 段横切后约 0.51–0.69 秒
 
 源件和证据在工程 `Saved/M8_01C_ArmClearance`，源动作在 `ReadySource/Quinn_PlayerLightCombat.blend`，实机录像为 `LightCombo_Candidate.mp4`。三组站定网格检测结果在 `CompletionSolo.json`、`ReleaseDouble.json` 和 `ReleaseChain.json`。旧候选四份资产备份在 `PreviousCandidate`。
 
+### 5.3 免费 Fab 动作对照（2026-11-30）
+
+M8-01C 用户确认上一版穿模修订，动作手感未验收。本轮只筛 Fab 免费现成动画。沿用 Quinn、灰烬短刃、现有伤害与连段能力。UE 重定向产生候选序列，设置 Montage 淡入、通知和片段时长，全程没有手工补关键帧。
+
+| Fab 来源 | 实际导入检查 |
+| --- | --- |
+| [RamsterZ Free Anims Volume 1](https://www.fab.com/listings/9319491d-0e91-422c-9b67-ad4bf6c01a02) | 两种 Standard 定价等级均免费。单手近战目录有一条前向空中挥击、一条空中两击和一条待机，缺少地面三连。 |
+| [Motifect Combat Motion Pack](https://www.fab.com/listings/af87dd66-962e-4079-8e2e-6ec665818c90) | 两种 Standard 定价等级均免费。商品页提到挥剑，本次实际下载 40 个 FBX，文件名及导入的动画清单未辨识到明确剑击。未接入测试图。 |
+| [Paragon: Shinbi](https://www.fab.com/listings/e3b7b93c-2633-4f60-8cf1-8ee5bf7de4a9) | Epic Games，Personal 与 Professional 均免费。本次获取 UE 5.8 内容包，在 UE 5.9 Preview 2 导入。源模型剑尖与刀根 Socket 均在 `weapon_r`。选用其中的右手基础近战动作。 |
+
+打开 `/Game/EmberTrial/Tests/Animation/FabShortBlade/L_ET_FabLightComboProbe`，按 Play 和 Tab 锁定。先逐次试单击和两段停手，再试三连。首段约 0.46 秒后、第二段约 0.53 秒后各点下一次。先看第一拍是否干脆、第二拍抬刀是否有重心、第三拍落势是否干净，再看短刃与手臂。用户可用第 5 节的原候选图对照。第二段可用 `slomo 0.25` 逐帧复看，试完用 `slomo 1` 恢复正常速度。
+
+| 段 | Fab 原片段 | Montage 淡入 / 命中窗 / 连段窗，单位秒 |
+| --- | --- | --- |
+| 1 | `PrimaryMelee_D_Slow` | 0.160 / 0.155–0.280 / 0.460–0.730 |
+| 2 | `PrimaryMelee_C_Slow2` | 0.095 / 0.253–0.406 / 0.530–0.790 |
+| 3 | `PrimaryMelee_C_Slow` | 0.100 / 0.240–0.480 / 无 |
+
+- 锁定约 100 cm 处的训练目标，三段完成后目标生命由 **100 降至 25**。此前尝试的 `PrimaryMelee_B_Slow` 收尾正常播放，目标剩余 50，该片段留作本地对照。现有候选图通过动画蓝图 Slot 和原生命中／连段通知运行。
+- 普通跑、冲刺、锁定横移的起手速度分别为 **500 / 700 / 300 cm/s**。三种首段采样的水平速度与胶囊水平漂移分别为 **0 cm/s 和 0 cm**。采样覆盖起手到首段约 0.24 秒。
+- 首段淡入调到 0.160 秒后，54 帧单击与 106 帧完整三连未检出相交。两段停手的 126 帧中，第 2 段约 **0.266 秒**检出右上臂远端与躯干相交。随后加密采样在第 2 段约 **0.333 秒**重复检出短刃与右前臂相交。采样采用 PIE 的 Quinn LOD0 和实际挂载短刃，排除正常握持。结果见工程 `Saved/M8_01C_Fab` 下的 `ShinbiSoloTuned.json`、`ShinbiAlternateChain.json`、`ShinbiAlternateDouble.json` 和 `ShinbiFocusedDouble.json`。
+- 用户试玩后确认第 2 段短暂穿模不影响体验，接受该现象。本项收口，保留现有对照动画。M8-01C 仍在进行，正式 Montage 同步与攻击位移另行安排。原始下载包和对照资产留在本地，公开提交按 [项目资源导入与授权规则](../Introduction.md#73-资源导入与授权记录)处理。来源、版本和序列哈希登记在 [AssetManifest.csv](AssetManifest.csv)。[Fab Standard License](https://www.fab.com/eula)
+
 ## 6. Commit / Push
 
 候选提交纳入本指南、进度、开发任务板、M8 路线、三份重做序列、`ETGA_LightAttack.h/.cpp`、`ETLightComboFlowTests.cpp`，以及 `Tests/Animation` 下的 `L_ET_LightComboProbe`、三个 `BP_ETLightCombo*`、`GA_ET_LightComboProbe` 和三个 `AM_ET_LightProbe_*`。用户验收通过后，在正式接入提交纳入三份正式 Montage。Blender 源件、FBX、录像和测试日志保存在本地 `Artifacts/M8_01C`。
@@ -150,3 +173,6 @@ UE 5.9 候选图复现了三角面相交。第 1 段横切后约 0.51–0.69 秒
 - 对应中文 `fix(animation): 调整轻击护手与收刀轨迹，消除髋腿穿插`
 - 正式接入英文 `feat(animation): apply approved player light combo animations`
 - 正式接入中文 `feat(animation): 接入已验收的玩家三段轻击动画`
+- 免费 Fab 对照记录英文 `docs(animation): record the M8-01C free Fab animation trial`
+- 免费 Fab 对照记录中文 `docs(animation): 记录 M8-01C 免费 Fab 动作对照`
+- 本次记录提交范围为本指南、`Progress.md` 与 `AssetManifest.csv`。下载包与本地测试图留在本地。
