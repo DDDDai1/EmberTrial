@@ -38,6 +38,7 @@ bool FETTrialVictoryTest::RunTest(const FString& Parameters)
     }
 
     Player->GetCapsuleComponent()->SetGenerateOverlapEvents(true);
+    PC->SetAsLocalPlayerController();
     PC->Possess(Player);
     if (!Fixture.BeginPlayInTestWorld())
     {

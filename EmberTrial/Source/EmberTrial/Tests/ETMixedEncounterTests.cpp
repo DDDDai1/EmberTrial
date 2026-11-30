@@ -67,6 +67,7 @@ bool FETMixedEncounterTest::RunTest(const FString& Parameters)
     // Use the native player body because the isolated world has no viewport for Blueprint HUD creation.
     Player->CombatTeam = EETCombatTeam::Player;
     Player->GetCapsuleComponent()->SetGenerateOverlapEvents(true);
+    PC->SetAsLocalPlayerController();
     PC->Possess(Player);
     if (!Fixture.BeginPlayInTestWorld())
     {

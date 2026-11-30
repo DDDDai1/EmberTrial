@@ -8,9 +8,8 @@ public class EmberTrialTarget : TargetRules
     public EmberTrialTarget(TargetInfo Target) : base(Target)
     {
         Type = TargetType.Game;
-        // 固定本项目UE5.5工具链约定，不跟随IDE的CMake配置改变。
-        DefaultBuildSettings = BuildSettingsVersion.V5;
-        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_5;
+        DefaultBuildSettings = BuildSettingsVersion.V8;
+        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
         ExtraModuleNames.AddRange(new string[] { "EmberTrial", "EmberTrialUI" });
     }
 }

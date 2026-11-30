@@ -121,6 +121,7 @@ bool FETLightComboCancelTest::RunTest(const FString& Parameters)
         Target->InitialMaxHealth = 1000;
         Target->InitialHealth = 1000;
         Target->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Overlap);
+        PC->SetAsLocalPlayerController();
         PC->Possess(Body);
         if (!Fixture.BeginPlayInTestWorld())
         {

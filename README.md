@@ -1,6 +1,6 @@
 # EmberTrial · 烬火试炼
 
-UE 5.5.4 / Windows / 离线单人的第三人称动作 Demo。正式试炼串联主菜单、三场遭遇、祭坛、两处检查点和胜利结算。Win64 Shipping 候选已通过跨进程存档恢复与通关验证。M8 规划动作、关卡、角色与武器升级，M9 负责作品交付与面试准备。[M7-07 验收](Docs/Reports/M7_07_Verification.md) · [M8 路线](Docs/M8_Roadmap.md)
+UE 5.9 Preview 2 / Windows / 离线单人的第三人称动作 Demo。正式试炼串联主菜单、三场遭遇、祭坛、两处检查点和胜利结算。M7-07 的 UE 5.5.4 Win64 Shipping 候选已通过跨进程存档恢复与通关验证。M8 规划动作、关卡、角色与武器升级，M9 负责作品交付与面试准备。[M7-07 验收](Docs/Reports/M7_07_Verification.md) · [M8 路线](Docs/M8_Roadmap.md)
 
 ## 已实现的体验
 
@@ -17,13 +17,15 @@ UE 5.5.4 / Windows / 离线单人的第三人称动作 Demo。正式试炼串联
 
 ## 获取与构建
 
+**当前引擎为 UE 5.9 Preview 2，构建号 60738873。** 双目标构建、60 项自动化和正式路线已验证。旧版基线与回退路径见迁移记录。[UE 5.9 迁移记录](Docs/UE59_Migration.md)
+
 1. 克隆仓库并安装Git LFS，执行`git lfs pull`，确认`.uasset` / `.umap`已下载为真实文件。
-2. 安装UE **5.5.4**及对应MSVC / Windows SDK构建工具。CLion是当前编辑器，实际构建由UBT / UHT执行，CMake仅服务索引。
+2. 安装 UE **5.9 Preview 2**。本机 UBT 使用 VS2022 MSVC **14.44.35220** 与 Windows SDK **10.0.26100.0**。CLion 负责编辑和索引，构建由 UBT / UHT 执行。
 3. 保存并关闭UE编辑器，在仓库根目录运行下列PowerShell命令。更换机器时将EngineRoot改为实际引擎目录。
 
 ```powershell
 .\Tools\Validate-ProjectConfig.ps1
-.\Tools\Refresh-CLion.ps1 -EngineRoot 'D:\UE5\UE_5.5'
+.\Tools\Refresh-CLion.ps1 -EngineRoot 'D:\UE5\UE_5.9'
 ```
 
 Refresh-CLion会正常构建Editor目标并生成三个模块各自的索引信息。随后打开[EmberTrial.uproject](EmberTrial/EmberTrial.uproject)；正式试玩从`/Game/EmberTrial/Maps/L_ET_MainMenu`开始，编辑器开发地图为`L_ET_VerticalSlice`。
@@ -68,4 +70,4 @@ Z / C及出生 / 近景补修已验收，证据与限制见[C报告](Docs/Report
 - [验收方案B](Docs/AcceptanceWorkflow_Options.md)：按影响范围测试、复用入口与阶段验收。
 - [资产来源清单](Docs/AssetManifest.csv)：来源、用途及授权记录；复用资产时需分别核对原授权。
 
-核心玩法位于[EmberTrial](EmberTrial/Source/EmberTrial)，UI位于[EmberTrialUI](EmberTrial/Source/EmberTrialUI)，只在编辑器使用的校验器位于[EmberTrialEditor](EmberTrial/Source/EmberTrialEditor)。当前47项自动化。M3-06C3时的43项全组通过，M4新增的飞行、伤害、发射和施放专项也在正式工程通过。原M2-07A的23项历史结果保留，M3定义 / 规则 / 装备效果 / 会话库存专项已过，03A两相关项当次Success；B扩原Combo.Flow的真实三段伤害快照沿用，覆盖Practice、资源、韧性基础 / 状态 / 耗尽、F施放 / 冷却 / 范围、闪避、连段、治疗、UI纯规则、破势冷却、目标锁定生命周期、标记边界与镜头角度；它们不替代输入焦点、动画观感与独立包验收。
+核心玩法位于[EmberTrial](EmberTrial/Source/EmberTrial)，UI位于[EmberTrialUI](EmberTrial/Source/EmberTrialUI)，只在编辑器使用的校验器位于[EmberTrialEditor](EmberTrial/Source/EmberTrialEditor)。目前共 60 项自动化，UE 5.9 副本全组通过。M3-06C3时的43项全组通过，M4新增的飞行、伤害、发射和施放专项也在正式工程通过。原M2-07A的23项历史结果保留，M3定义 / 规则 / 装备效果 / 会话库存专项已过，03A两相关项当次Success；B扩原Combo.Flow的真实三段伤害快照沿用，覆盖Practice、资源、韧性基础 / 状态 / 耗尽、F施放 / 冷却 / 范围、闪避、连段、治疗、UI纯规则、破势冷却、目标锁定生命周期、标记边界与镜头角度；它们不替代输入焦点、动画观感与独立包验收。

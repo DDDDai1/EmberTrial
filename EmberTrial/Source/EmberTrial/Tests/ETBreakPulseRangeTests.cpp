@@ -123,6 +123,7 @@ bool FETBreakPulseRangeTest::RunTest(const FString& Parameters)
             Body->GetMesh()->VisibilityBasedAnimTickOption =
                 EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         }
+        PC->SetAsLocalPlayerController();
         PC->Possess(Source);
         if (!Fixture.BeginPlayInTestWorld())
         {

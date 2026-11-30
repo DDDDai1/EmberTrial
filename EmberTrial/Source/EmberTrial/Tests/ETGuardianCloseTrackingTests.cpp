@@ -53,6 +53,7 @@ bool FETGuardianCloseTrackingTest::RunTest(const FString& Parameters)
     Controller->EnemyBehaviorTree = Tree;
     Controller->EnemyBlackboardAsset = Tree->BlackboardAsset;
     Controller->Possess(Guardian);
+    PC->SetAsLocalPlayerController();
     PC->Possess(Player);
     if (!Fixture.BeginPlayInTestWorld())
     {

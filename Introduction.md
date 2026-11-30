@@ -1,6 +1,6 @@
 # 《烬火试炼》Ember Trial — UE5 求职 Demo 开发计划
 
-版本：v1.4 · 更新日期：2026-11-15 · 目标岗位：游戏科学初级 UE 客户端工程师（UI / Gameplay 方向）
+版本：v1.5 · 更新日期：2026-11-28 · 目标岗位：游戏科学初级 UE 客户端工程师（UI / Gameplay 方向）
 
 > 项目目标：交付一个能独立运行、完整通关、经得起代码追问和现场修改的第三人称动作 Demo，用可操作的功能、可阅读的工程和可复现的记录覆盖所提供 JD 的每项技术要求。本文描述最终目标；实际实现与验收以 [Progress](Docs/Progress.md) 为准。M0 已完成，后续功能与性能目标仍须逐批验证。
 
@@ -16,7 +16,7 @@ M0 至 M6 已验收。M7 的武器、祭坛、角色材质、路线光照、界�
 | 个人基础 | 已有 UE Gameplay / UI 项目经验，已由用户确认；具体项目深度在 M0 通过小任务校准 |
 | 工作目录 | `E:\UE_Project\Demo`；存放计划、协作文档和后续版本管理配置 |
 | UE 工程目录 | `E:\UE_Project\Demo\EmberTrial`；已由用户创建并完成 M0 验证，主文件为 `EmberTrial.uproject` |
-| 引擎基线 | 本机 `D:\UE5\UE_5.5` 的 `Build.version` 已核实为 **UE 5.5.4**；先固定该版本，避免开发中途追新 |
+| 引擎基线 | 当前使用 **UE 5.9 Preview 2（5.9.0-60738873）**，本机安装于 `D:\UE5\UE_5.9`。UE 5.5.4 为历史验收与回退基线。Codex 由用户接入。[迁移记录](Docs/UE59_Migration.md) |
 | 平台 | Windows 64 位，离线单人；键盘 / 鼠标全流程。用户有手柄但明确不开发手柄功能，手柄支持不列入交付范围 |
 | 有效投入 | 用户确认每周约 30 小时，包含实现、理解、测试与记录；排期按实际工时校准 |
 | 截止日期 | 用户确认暂无硬期限；采用阶段性展示与投递，岗位开放状态在投递前核实 |
@@ -441,9 +441,9 @@ PlayerState 的职责需要理解并能解释，但本版没有多人或跨 Pawn
 
 | 工具 | 用途 | 采用方式 |
 |---|---|---|
-| UE 5.5.4 + 引擎源码 / 调试符号 | 开发、运行、阅读框架与模块 | 固定基线；仅为明确阻断问题升级，升级独立验证 |
+| UE 5.9 Preview 2 | 开发、运行、调试与后续编辑器内的 AI 协作 | 以 5.9.0-60738873 构建，保留 5.5.4 回退基线。用户在编辑器内接入 Codex。[迁移验收](Docs/UE59_Migration.md#迁移验收) |
 | CLion 2025.3.3 | C++ 编辑、源码导航、Git、UBT 构建入口与 UE 启动 / 调试 | 已切换并验证；日常使用及恢复 VS2022 见 [编辑器指南](Docs/CodeEditor_CLion_VS2022.md) |
-| VS2022 MSVC 14.38 + Windows SDK 10.0.22621.0 | UBT / UHT 使用的 Windows C++ 编译工具链 | 保留安装；更换代码编辑器不更换已验证的编译工具链 |
+| VS2022 MSVC 14.44.35220 + Windows SDK 10.0.26100.0 | UBT / UHT 使用的 Windows C++ 编译工具链 | 由 UE 5.9 的 Editor 和 Game Build 日志核实 |
 | Git + Git LFS | 文本代码与大二进制资产版本管理 | `.uasset` / `.umap` 使用 LFS；配置存储配额；二进制资产单人编辑或文件锁 |
 | Unreal Insights / stat / GPU Profile | CPU、加载、内存、UI 与 GPU 分析 | 从第一版建立基线，按问题开启必要通道 |
 | Blueprint Debugger / Visual Logger / Gameplay Debugger | 蓝图、AI、状态与时序定位 | 与文本日志、C++ 断点配合 |
@@ -454,7 +454,7 @@ PlayerState 的职责需要理解并能解释，但本版没有多人或跨 Pawn
 | OBS Studio | 录制试玩与技术演示 | 视频标明版本、硬件、画质；避免剪掉关键失败路径 |
 | Markdown + 本地任务看板 | 需求、验收、日志、性能记录、面试 | 初期直接用 `Docs/Backlog.md`，不依赖额外在线服务 |
 
-UE 5.5 官方工具链页面列出 VS 2022 17.8+、推荐 17.10，以及对应 MSVC / SDK 信息，见 [版本兼容表](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.5)。M0 以本机 UBT 检查结果和一次真实编译固定精确工具链，不把“装了最新 VS”当作已验证。
+M0 的 VS2022、MSVC 14.38 与 SDK 10.0.22621.0 用于复现旧基线。当前 5.9 的编译器和 SDK 以 UBT 日志为准。[UE 5.9 构建记录](Docs/UE59_Migration.md)
 
 ### 7.2 美术资源从哪里来
 
@@ -866,7 +866,7 @@ M0 启动时已建立 `Docs/M0_Setup.md`、`Docs/IssueTemplate.md`、`Docs/Progr
 截至 2026-11-13，M4 已完成独立包验收。项目累计手动 7089 分钟，等待 615 分钟。最新验收包为 `M4_06/Attempt01`，下一阶段开发版本化存档。以下保留 M0 起点。[M4-06 验收](Docs/Reports/M4_06_Verification.md)
 
 1. 对齐每周实际可投入时间、投递时间、硬件与可用资源；快速检查现有项目经验中最强和最弱的部分。
-2. 由用户在当前 Demo 工作区下创建 `EmberTrial` UE 5.5.4 C++ 工程；随后共同配置 Git / LFS、基础命名与目录，完成首次冷编译和 Windows 打包。
+2. M0 已完成 C++ 工程创建、Git / LFS、首次冷编译及 Windows 打包。当前工程使用 UE 5.9 Preview 2。
 3. 用现有素材验证移动、攻击、闪避、受击，确认动作资源与骨架路线。
 4. 建立一个极小场景：可控角色、一个可交互目标、一条事件驱动 HUD、一个能打开并正确关闭的菜单。
 5. 记录实耗工时与问题，更新 Backlog / Progress，再推进 M1。此时才根据真实速度修正总排期。

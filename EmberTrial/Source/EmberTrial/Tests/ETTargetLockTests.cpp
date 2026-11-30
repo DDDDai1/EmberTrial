@@ -54,6 +54,7 @@ bool FETTargetLockSelectionTest::RunTest(const FString& Parameters)
     {
         return false;
     }
+    PC->SetAsLocalPlayerController();
     PC->Possess(Source);
     PC->SetControlRotation(FRotator::ZeroRotator);
     PC->SetViewTarget(Source);

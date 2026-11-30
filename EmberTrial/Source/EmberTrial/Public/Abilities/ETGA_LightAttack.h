@@ -82,6 +82,7 @@ private:
     // 静态配置：动作 / 伤害契约与玩家三段开关。
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Attack")
     TObjectPtr<UAnimMontage> AttackMontage;
+    /** Maximum approach speed for AI attacks. Grounded player attacks take over locomotion. */
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Attack",
               meta = (ClampMin = "0.0", Units = "cm/s"))
     float AttackMaxHorizontalSpeed = 3.0f;

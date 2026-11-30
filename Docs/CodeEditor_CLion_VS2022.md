@@ -1,21 +1,23 @@
 # EmberTrial：CLion 日常开发与恢复 VS2022
 
-更新日期：2026-10-03。适用本机 UE 5.5.4、CLion 2025.3.3、VS2022 17.14.20。
+更新日期：2026-11-28。当前使用 UE **5.9 Preview 2（5.9.0-60738873）**、CLion 2025.3.3 和 VS2022。
+
+迁移后当前项目的 Run 配置已指向 5.9，索引由 `Refresh-CLion.ps1` 生成。对已打开的 CLion，执行 **Reload CMake Project** 以读取本次生成的目标。5.5.4 的断点和向导问题记录保留供查阅。[迁移记录](UE59_Migration.md)
 
 ## 1. 工程、编辑器与编译器的关系
 
 工程始终位于 `E:\UE_Project\Demo\EmberTrial`，主文件是 `EmberTrial.uproject`。Git 仓库仍在上一层 `E:\UE_Project\Demo`，切换 IDE 不会迁移源码、蓝图、地图或 Git 历史。
 
-CLion 用于 C++ 编辑、导航、Git 和运行/调试入口；UE 用于蓝图、资产和 PIE。真正编译仍由 UnrealBuildTool（UBT）和 UnrealHeaderTool（UHT）完成，使用现有 VS2022 的 MSVC 14.38 与 Windows SDK。**保留 VS2022 的 C++ 工具链和 Windows SDK**，不需要为了换 IDE 卸载它们。
+CLion 用于 C++ 编辑、导航、Git 和运行/调试入口；UE 用于蓝图、资产和 PIE。真正编译仍由 UnrealBuildTool（UBT）和 UnrealHeaderTool（UHT）完成，当前 UBT 选择 VS2022 MSVC **14.44.35220** 和 Windows SDK **10.0.26100.0**。
 
 本机路径：
 
 | 用途 | 路径 |
 |---|---|
-| UE | `D:\UE5\UE_5.5` |
+| UE | `D:\UE5\UE_5.9` |
 | CLion | `E:\Clion\CLion 2025.3.3\bin\clion64.exe` |
 | VS2022 | `D:\visual studio 2022` |
-| UE 构建工具 | `D:\UE5\UE_5.5\Engine\Build\BatchFiles\Build.bat` |
+| UE 构建工具 | `D:\UE5\UE_5.9\Engine\Build\BatchFiles\Build.bat` |
 | 索引刷新脚本 | `E:\UE_Project\Demo\Tools\Refresh-CLion.ps1` |
 
 ## 2. 为什么有 CLion 工程适配
@@ -30,7 +32,7 @@ UE 5.5.4 自带 CLion Source Code Access 插件，可在 Windows 中从 UE 打�
 - `EmberTrialEditor` 才是常用真实构建目标：调用 UBT 构建 Win64 Development Editor。
 - `EmberTrialEditor_DebugGame` 调用 UBT 构建 Win64 DebugGame Editor，可在后续需要更方便的变量观察时使用。
 
-本机 CMake 文件、`.idea` 和 `cmake-build-*` 是可重建的 IDE 数据，已加入忽略规则；刷新脚本、本说明及 `.run/EmberTrialEditor.run.xml` 属于应保留的工程文件。运行配置记录了本机引擎和工程路径，换机器后需要调整。脚本现在按 .uproject 中各项目模块分别生成索引上下文；新增模块后先正常 UBT Build，再刷新索引 / Reload CMake。
+本机 CMake 文件、`.idea` 和 `cmake-build-*` 是可重建的 IDE 数据，已加入忽略规则；刷新脚本与本说明在仓库中维护。被忽略的 `.run/EmberTrialEditor.run.xml` 记录本机引擎和工程路径，换机器后需要调整。脚本现在按 .uproject 中各项目模块分别生成索引上下文；新增模块后先正常 UBT Build，再刷新索引 / Reload CMake。
 
 **2026-10-02 更新：**用户已按 [M1-02A](M1_02A_RuntimeModules.md) 替换脚本；实际 CMake 与编译数据库现已包含 EmberTrialCodeModel 和 EmberTrialUICodeModel，真实 Build / Run 入口仍为 EmberTrialEditor。include 导航在光标移入文件名后恢复，本批 [验收通过](Reports/M1_02A_Verification.md)；[排查记录](CLion_HeaderNavigation.md) 保留供查阅。
 
@@ -55,7 +57,7 @@ CMake profile 的名称或 Build type 与 UE 的目标配置不是同一层：�
 | 字段 | 当前值 |
 |---|---|
 | Name / Target | `EmberTrialEditor` |
-| Executable | `D:\UE5\UE_5.5\Engine\Binaries\Win64\UnrealEditor.exe` |
+| Executable | `D:\UE5\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe` |
 | Program arguments | `"E:\UE_Project\Demo\EmberTrial\EmberTrial.uproject"` |
 | Working directory | `E:\UE_Project\Demo\EmberTrial` |
 | Before launch | Build |
@@ -135,7 +137,7 @@ PreferredAccessor=VisualStudio2022
 在资源管理器右键 `EmberTrial.uproject` → 必要时“显示更多选项” → **Generate Visual Studio project files**。也可用下面明确指定 VS2022 的命令；它不依赖当前 IDE 默认值：
 
 ```powershell
-& 'D:\UE5\UE_5.5\Engine\Build\BatchFiles\Build.bat' -ProjectFiles -Project='E:\UE_Project\Demo\EmberTrial\EmberTrial.uproject' -Game -2022 -Automated
+& 'D:\UE5\UE_5.9\Engine\Build\BatchFiles\Build.bat' -ProjectFiles -Project='E:\UE_Project\Demo\EmberTrial\EmberTrial.uproject' -Game -2022 -Automated
 ```
 
 **不需要清理缓存或重新创建工程。** 原有 `.sln` 可继续使用；生成一次可同步新加入的文件。注意本机引擎在 D 盘、工程在 E 盘，优先沿用 `.sln` 路线。[Epic：生成 IDE 工程文件](https://dev.epicgames.com/documentation/en-us/unreal-engine/how-to-generate-unreal-engine-project-files-for-your-ide?application_version=5.5)

@@ -52,6 +52,7 @@ bool FETRelicAltarTest::RunTest(const FString& Parameters)
     }
     Body->CombatTeam = EETCombatTeam::Player;
     Body->LightAttackAbilityClass = UETGA_LightAttack::StaticClass();
+    PC->SetAsLocalPlayerController();
     PC->Possess(Body);
     TestNull(TEXT("Before BeginPlay no usable altar"), Registry->FindAvailableAltar(Body));
     if (!Fixture.BeginPlayInTestWorld())

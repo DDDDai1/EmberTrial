@@ -5,6 +5,9 @@ public class EmberTrialUI : ModuleRules
     public EmberTrialUI(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        // UE 5.9 excludes module-level Tests by default. Preserve development automation.
+        bForceIncludeTestsFolder = Target.Configuration != UnrealTargetConfiguration.Shipping &&
+            Target.Configuration != UnrealTargetConfiguration.Test;
         RuntimeDependencies.Add("$(ProjectDir)/Content/ThirdPartyNotices/SourceHanSerif-OFL.txt",
             StagedFileType.NonUFS);
 

@@ -144,6 +144,7 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
         Body->GetMesh()->VisibilityBasedAnimTickOption =
             EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Body->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+        PC->SetAsLocalPlayerController();
         PC->Possess(Body);
         if (!Fixture.BeginPlayInTestWorld())
         {

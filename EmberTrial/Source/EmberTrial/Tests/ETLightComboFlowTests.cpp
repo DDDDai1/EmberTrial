@@ -118,6 +118,7 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         Target->InitialMaxHealth = 1000;
         Target->InitialHealth = 1000;
         Target->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Overlap);
+        PC->SetAsLocalPlayerController();
         PC->Possess(Body);
         if (!Fixture.BeginPlayInTestWorld())
         {
@@ -220,7 +221,18 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         };
         if (bEndPlayOnly)
         {
-            if (!Start() || !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f) ||
+            UCharacterMovementComponent* Movement = Body->GetCharacterMovement();
+            Movement->SetMovementMode(MOVE_Falling);
+            Movement->Velocity = FVector(700.0, 0.0, 100.0);
+            TestFalse(TEXT("Airborne sprint cannot start a combo"), Body->RequestLightAttack());
+            TestEqual(TEXT("Refused attack preserves momentum"), Movement->Velocity.X, 700.0);
+            Movement->SetMovementMode(MOVE_Walking);
+            Movement->Velocity = FVector(700.0, 0.0, 0.0);
+            Body->AddMovementInput(FVector::ForwardVector);
+            if (!Start() ||
+                !TestTrue(TEXT("Committed attack stops ground sprint"), Movement->Velocity.IsNearlyZero()) ||
+                !TestTrue(TEXT("Committed attack consumes pending input"), Body->GetPendingMovementInputVector().IsNearlyZero()) ||
+                !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f) ||
                 !Body->RequestLightAttack())
             {
                 return false;

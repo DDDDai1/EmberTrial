@@ -116,6 +116,7 @@ bool FETBreakPulseAbilityTest::RunTest(const FString& Parameters)
         Body->GetMesh()->VisibilityBasedAnimTickOption =
             EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Body->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+        PC->SetAsLocalPlayerController();
         PC->Possess(Body);
         TestFalse(TEXT("Not ready rejects"), Body->RequestBreakPulse());
         if (!Fixture.BeginPlayInTestWorld())

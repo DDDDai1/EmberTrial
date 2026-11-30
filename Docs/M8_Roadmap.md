@@ -18,7 +18,9 @@ M8-01 先验证一套骨架与一个武器代理模型。可以在该批同步�
 
 ## M8-01 动作模块
 
-M8-01A 已通过玩家 AnimBP、原地步态、空中状态、Montage 和 Blender 出片流程验收。M8-01B 的起停、转身、冲刺和锁定方向步态已接入正式试炼并通过验收。接下来制作玩家战斗和敌人动作，联合验收通过后进入 M8-02。[M8-01A 基准](M8_01A_PlayerLocomotion.md) · [M8-01B 验收](Reports/M8_01B_Verification.md)
+M8-01A 已通过玩家 AnimBP、原地步态、空中状态、Montage 和 Blender 出片流程验收。M8-01B 的起停、转身、冲刺和锁定方向步态已接入正式试炼并通过验收。当前为 M8-01C，先完成玩家三段轻击，再打磨其他玩家战斗动作及三类敌人动作。联合验收通过后进入 M8-02。[M8-01A 基准](M8_01A_PlayerLocomotion.md) · [M8-01B 验收](Reports/M8_01B_Verification.md) · [M8-01C 操作指南](M8_01C_PlayerLightCombat.md)
+
+M8-01C 用户验收尚未通过。后续从 UE 5.9 的候选图恢复复验。[迁移记录](UE59_Migration.md)
 
 ### 动作交付
 

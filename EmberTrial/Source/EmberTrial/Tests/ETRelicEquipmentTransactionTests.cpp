@@ -76,6 +76,7 @@ bool FETRelicEquipmentTransactionTest::RunTest(const FString& Parameters)
     {
         return false;
     }
+    PC->SetAsLocalPlayerController();
     PC->Possess(Body);
     if (!Fixture.BeginPlayInTestWorld())
     {

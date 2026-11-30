@@ -123,6 +123,7 @@ bool FETDodgeMovementTest::RunTest(const FString& Parameters)
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->VisibilityBasedAnimTickOption =
             EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+        PC->SetAsLocalPlayerController();
         PC->Possess(Body);
         UCharacterMovementComponent* Move = Body->GetCharacterMovement();
         Move->bRunPhysicsWithNoController = true;

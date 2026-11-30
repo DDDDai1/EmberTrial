@@ -96,6 +96,7 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     Guard->GetMesh()->SetAnimInstanceClass(UAnimInstance::StaticClass());
     Guard->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     Player->CombatTeam = EETCombatTeam::Player;
+    PlayerController->SetAsLocalPlayerController();
     PlayerController->Possess(Player);
     Controller->Possess(Guard);
     if (!Fixture.BeginPlayInTestWorld())

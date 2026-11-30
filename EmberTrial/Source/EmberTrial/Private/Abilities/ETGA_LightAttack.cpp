@@ -252,7 +252,12 @@ bool UETGA_LightAttack::CanActivateAbility(const FGameplayAbilitySpecHandle Hand
     UCharacterMovementComponent* Movement = BodyCharacter->GetCharacterMovement();
     const FVector Velocity = BodyCharacter->GetVelocity();
     if (!IsValid(Movement) || !Movement->IsMovingOnGround() || Velocity.ContainsNaN() ||
-        !FMath::IsFinite(AttackMaxHorizontalSpeed) || AttackMaxHorizontalSpeed < 0.0f ||
+        !FMath::IsFinite(AttackMaxHorizontalSpeed) || AttackMaxHorizontalSpeed < 0.0f)
+    {
+        return false;
+    }
+    // Players can plant out of any ground gait. AI finishes its approach before swinging.
+    if (!BodyController->IsPlayerController() &&
         Velocity.SizeSquared2D() > FMath::Square(AttackMaxHorizontalSpeed))
     {
         return false;

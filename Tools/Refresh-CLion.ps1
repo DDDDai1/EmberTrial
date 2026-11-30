@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$EngineRoot = 'D:\UE5\UE_5.5',
+    [string]$EngineRoot = 'D:\UE5\UE_5.9',
     [switch]$SkipBuild
 )
 
