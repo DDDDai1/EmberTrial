@@ -199,7 +199,7 @@ FVector AEmberTrialCharacter::MakeDodgeWorldDirection(const FVector2D& Axis, flo
         .GetSafeNormal2D();
 }
 
-FVector AEmberTrialCharacter::GetDodgeWorldDirection() const
+FVector AEmberTrialCharacter::GetDodgeWorldDirection(bool* bHasDirectionalInput) const
 {
     const APlayerController* PC = Cast<APlayerController>(GetController());
     const UEnhancedPlayerInput* Input = PC ? Cast<UEnhancedPlayerInput>(PC->PlayerInput) : nullptr;
@@ -208,6 +208,10 @@ FVector AEmberTrialCharacter::GetDodgeWorldDirection() const
         MoveAction->ValueType == EInputActionValueType::Axis2D)
     {
         Axis = Input->GetActionValue(MoveAction).Get<FVector2D>();
+    }
+    if (bHasDirectionalInput)
+    {
+        *bHasDirectionalInput = Axis.SizeSquared() > FMath::Square(0.1f);
     }
     const float Yaw = PC ? PC->GetControlRotation().Yaw : GetActorRotation().Yaw;
     return MakeDodgeWorldDirection(Axis, Yaw, GetActorForwardVector());
@@ -442,14 +446,19 @@ void AEmberTrialCharacter::ET_Poise(float Delta)
 
 bool AEmberTrialCharacter::IsFormalActionIdle() const
 {
+    return AreFormalActionsClear(false);
+}
+
+bool AEmberTrialCharacter::AreFormalActionsClear(bool bAllowHealing, bool bAllowRollRecovery) const
+{
     return !bAbilitySystemShuttingDown && IsGameplayReady() && !IsCombatDead() && IsRelicEquipmentReadyForInput() &&
            IsValid(AbilitySystemComponent) &&
            !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Dead) &&
            !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Attacking) &&
            !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_HitReact) &&
-           !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Dodging) &&
-           !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Healing) &&
-               !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Stunned) &&
+           (bAllowRollRecovery || !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Dodging)) &&
+           (bAllowHealing || !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Healing)) &&
+           !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Stunned) &&
            !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_CastingBreakPulse);
 }
 
@@ -818,7 +827,7 @@ void AEmberTrialCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
     }
 }
 
-// 移动与跳跃共用相同短路检查；正式状态通过后才查询旧Practice状态。
+// Jump and sprint use the full action gate. Upper-body healing only permits grounded movement.
 void AEmberTrialCharacter::ReleaseSprint()
 {
     if (auto* Movement = Cast<UETPlayerMovementComponent>(GetCharacterMovement()))
@@ -833,9 +842,36 @@ bool AEmberTrialCharacter::CanAcceptLocomotionInput() const
            (!IsValid(PracticeActionComponent) || PracticeActionComponent->IsPracticeActionIdle());
 }
 
+bool AEmberTrialCharacter::IsWalkingHealActive() const
+{
+    if (!IsValid(AbilitySystemComponent) ||
+        !AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Healing))
+    {
+        return false;
+    }
+    const FGameplayAbilitySpec* Spec = AbilitySystemComponent->FindAbilitySpecFromHandle(HealAbilityHandle);
+    const UETGA_Heal* Heal = Spec ? Cast<UETGA_Heal>(Spec->GetPrimaryInstance()) : nullptr;
+    return IsValid(Heal) && Heal->IsActive() && Heal->UsesUpperBodySlot();
+}
+
+bool AEmberTrialCharacter::CanAcceptMovementInput() const
+{
+    const bool bGrounded = GetCharacterMovement()->IsMovingOnGround();
+    bool bAllowRollRecovery = false;
+    if (bGrounded && IsValid(AbilitySystemComponent) &&
+        AbilitySystemComponent->HasMatchingGameplayTag(ETGameplayTags::State_Dodging))
+    {
+        const FGameplayAbilitySpec* Spec = AbilitySystemComponent->FindAbilitySpecFromHandle(DodgeAbilityHandle);
+        const UETGA_Dodge* Dodge = Spec ? Cast<UETGA_Dodge>(Spec->GetPrimaryInstance()) : nullptr;
+        bAllowRollRecovery = IsValid(Dodge) && Dodge->IsActive() && Dodge->IsRollRecovering();
+    }
+    return AreFormalActionsClear(bGrounded && IsWalkingHealActive(), bAllowRollRecovery) &&
+           (!IsValid(PracticeActionComponent) || PracticeActionComponent->IsPracticeActionIdle());
+}
+
 void AEmberTrialCharacter::Move(const FInputActionValue& Value)
 {
-    if (!CanAcceptLocomotionInput())
+    if (!CanAcceptMovementInput())
     {
         return;
     }

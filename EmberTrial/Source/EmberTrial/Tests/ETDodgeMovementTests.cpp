@@ -100,6 +100,22 @@ bool FETDodgeMovementTest::RunTest(const FString& Parameters)
     Directional->DirectionalDodgeMontages[2] = nullptr;
     TestFalse(TEXT("Incomplete directions fail the movement preflight"),
               Directional->HasValidMovementConfiguration());
+    Directional->DirectionalDodgeMontages.Reset();
+    const FVector Octants[] = {
+        FVector(1, 0, 0), FVector(-1, 0, 0), FVector(0, -1, 0), FVector(0, 1, 0),
+        FVector(1, -1, 0), FVector(1, 1, 0), FVector(-1, -1, 0), FVector(-1, 1, 0)};
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Octants); ++Index)
+    {
+        Directional->DirectionalDodgeMontages.Add(DuplicateObject(Montage, Directional));
+    }
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Octants); ++Index)
+    {
+        const FVector World = FRotator(0.0, 67.0, 0.0).RotateVector(Octants[Index]);
+        TestTrue(TEXT("Eight camera-relative sectors select their own montage"),
+                 Directional->SelectDodgeMontage(World, 67.0f) == Directional->DirectionalDodgeMontages[Index]);
+    }
+    TestFalse(TEXT("Eight in-place montages cannot opt into root-motion dodging"),
+              Directional->HasValidMovementConfiguration());
 
     // 固定30 / 60 / 120步长验证物理积分，不代表实测游戏FPS。
     for (const int32 Rate : {30, 60, 120})

@@ -34,7 +34,11 @@ void UETPlayerMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaS
     const AEmberTrialCharacter* Body = Cast<AEmberTrialCharacter>(CharacterOwner);
     const AETPlayerController* PC = GetGaitController(Body);
     bGroundControl = PC && IsMovingOnGround() && !PC->IsMoveInputIgnored() &&
-        Body->CanAcceptLocomotionInput();
+        Body->CanAcceptMovementInput();
+    if (Body && Body->IsWalkingHealActive())
+    {
+        ReleaseSprint();
+    }
     LockTarget = bGroundControl ? PC->GetTargetLockComponent()->GetLockedTarget() : nullptr;
     if (!bGroundControl || LockTarget.IsValid())
     {
@@ -91,6 +95,12 @@ float UETPlayerMovementComponent::GetMaxSpeed() const
     if (IsFalling())
     {
         return FMath::Max(BaseSpeed, TakeoffSpeed);
+    }
+    const AEmberTrialCharacter* Body = Cast<AEmberTrialCharacter>(CharacterOwner);
+    if (IsMovingOnGround() && Body && Body->IsWalkingHealActive())
+    {
+        const float WalkSpeed = IsStrafing() ? FMath::Min(BaseSpeed, StrafeSpeed) : BaseSpeed;
+        return WalkSpeed * .5f;
     }
     if (!IsCrouching() && HasGroundControl())
     {

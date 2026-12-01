@@ -27,6 +27,7 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameplayAbilitySpec.h"
+#include "InputActionValue.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationCommon.h"
 #include "UObject/StrongObjectPtr.h"
@@ -56,6 +57,7 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
         FullHealthBeforeCommit,
         BonusSnapshot,
         InvalidBonus,
+        MovingUpperBody,
     };
     constexpr EHealingTestScenario Scenarios[] = {
         EHealingTestScenario::NormalAndStaleCallbacks,
@@ -73,6 +75,7 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
         EHealingTestScenario::FullHealthBeforeCommit,
         EHealingTestScenario::BonusSnapshot,
         EHealingTestScenario::InvalidBonus,
+        EHealingTestScenario::MovingUpperBody,
     };
     // ---- 保存的GA / Montage / Notify契约；每个场景创建独立瞬态世界 ----
     UClass* HealClass =
@@ -196,6 +199,15 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
             !TestNotNull(TEXT("Recovery"), Recovery))
         {
             return false;
+        }
+        UCharacterMovementComponent* Movement = Body->GetCharacterMovement();
+        const float WalkSpeed = Movement->GetMaxSpeed();
+        if (Scenario == EHealingTestScenario::MovingUpperBody)
+        {
+            Heal->HealMontage = DuplicateObject(Heal->HealMontage.Get(), Heal);
+            Heal->HealMontage->SlotAnimTracks[0].SlotName = TEXT("ETHealUpperBody");
+            TestTrue(TEXT("Upper-body montage retains the heal commit contract"), Heal->HasValidConfiguration());
+            Movement->Velocity = FVector(200.0, 0.0, 0.0);
         }
         UAnimMontage* Montage = Heal->HealMontage;
         UAnimInstance* Anim = Body->GetMesh()->GetAnimInstance();
@@ -342,7 +354,29 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
             }
             TestFalse(TEXT("Attack blocked while Healing"), Body->RequestLightAttack());
             TestFalse(TEXT("Dodge blocked while Healing"), Body->RequestDodge());
-            TestFalse(TEXT("Shared idle closes move / jump / E"), Body->IsFormalActionIdle());
+            TestFalse(TEXT("Healing is still a busy action"), Body->IsFormalActionIdle());
+            if (Scenario == EHealingTestScenario::MovingUpperBody)
+            {
+                TestTrue(TEXT("Upper-body healing accepts grounded movement"), Body->CanAcceptMovementInput());
+                TestFalse(TEXT("Healing still blocks jump and sprint"), Body->CanAcceptLocomotionInput());
+                TestEqual(TEXT("Upper-body healing halves maximum walking speed"),
+                          Movement->GetMaxSpeed(), WalkSpeed * .5f);
+                const FVector Start = Body->GetActorLocation();
+                for (int32 Frame = 0; Frame < 18; ++Frame)
+                {
+                    Body->Move(FInputActionValue(FVector2D(0.0, 1.0)));
+                    if (!Fixture.TickTestWorld(.01f))
+                    {
+                        return false;
+                    }
+                }
+                TestTrue(TEXT("The capsule keeps moving during upper-body healing"),
+                         FVector::DistSquared2D(Start, Body->GetActorLocation()) > FMath::Square(10.0));
+            }
+            else
+            {
+                TestFalse(TEXT("Legacy full-body healing still blocks move"), Body->CanAcceptMovementInput());
+            }
             Heal->HandleHealCommit(Body->GetMesh(), Montage, FirstID,
                                    Token); // Negative early-notify injection.
             Check(TEXT("Before genuine notify"), 40.0f, 3);
@@ -509,6 +543,11 @@ bool FETHealingAbilityTest::RunTest(const FString& Parameters)
                         return false;
                     }
                     Check(TEXT("Completion or cancel no refund"), ExpectedAfterCommit, 2);
+                    if (Scenario == EHealingTestScenario::MovingUpperBody)
+                    {
+                        TestEqual(TEXT("Normal walking speed resumes after healing"),
+                                  Movement->GetMaxSpeed(), WalkSpeed);
+                    }
                     TestTrue(TEXT("Ended heal releases ASC montage ownership"),
                              ASC->GetAnimatingAbility() != Heal);
                     if (Scenario == EHealingTestScenario::NormalAndStaleCallbacks ||

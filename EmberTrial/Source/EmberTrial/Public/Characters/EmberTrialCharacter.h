@@ -240,6 +240,8 @@ public:
     AEmberTrialCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
     bool UsesPlayerGaits() const { return bUsePlayerGaits; }
     bool CanAcceptLocomotionInput() const;
+    bool CanAcceptMovementInput() const;
+    bool IsWalkingHealActive() const;
     void ReleaseSprint();
 
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
@@ -283,7 +285,7 @@ public:
         float& OutDuration) const;
 
     // 输入轴按镜头Yaw转换；低于既有死区时使用身体前方。
-    FVector GetDodgeWorldDirection() const;
+    FVector GetDodgeWorldDirection(bool* bHasDirectionalInput = nullptr) const;
     static FVector MakeDodgeWorldDirection(const FVector2D& Axis, float ControlYaw,
                                            const FVector& Forward);
 
@@ -310,6 +312,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EmberTrial|Combat")
     bool IsFormalActionIdle() const;
+    bool AreFormalActionsClear(bool bAllowHealing, bool bAllowRollRecovery = false) const;
 
     const UETGA_LightAttack* GetLightAttackConfiguration() const;
     const UETGA_Heal* GetHealConfiguration() const;

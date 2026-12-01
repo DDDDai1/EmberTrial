@@ -63,6 +63,12 @@ bool UETGA_Heal::HasValidTagPolicy() const
     return true;
 }
 
+bool UETGA_Heal::UsesUpperBodySlot() const
+{
+    return IsValid(HealMontage) && HealMontage->SlotAnimTracks.Num() == 1 &&
+           HealMontage->SlotAnimTracks[0].SlotName == TEXT("ETHealUpperBody");
+}
+
 bool UETGA_Heal::HasValidConfiguration() const
 {
     if (!HasValidTagPolicy() || GetCostGameplayEffect() || GetCooldownGameplayEffect() ||
@@ -70,7 +76,7 @@ bool UETGA_Heal::HasValidConfiguration() const
         !IsValid(HealMontage) || !IsValid(HealMontage->GetSkeleton()) ||
         HealMontage->HasRootMotion() || !FMath::IsNearlyEqual(HealMontage->RateScale, 1.0f) ||
         !HealMontage->bEnableAutoBlendOut || HealMontage->SlotAnimTracks.Num() != 1 ||
-        HealMontage->SlotAnimTracks[0].SlotName != FName(TEXT("DefaultSlot")) ||
+        (HealMontage->SlotAnimTracks[0].SlotName != TEXT("DefaultSlot") && !UsesUpperBodySlot()) ||
         HealMontage->SlotAnimTracks[0].AnimTrack.AnimSegments.Num() != 1 ||
         HealMontage->CompositeSections.Num() != 1 ||
         !HealMontage->CompositeSections[0].NextSectionName.IsNone() ||
@@ -143,7 +149,7 @@ bool UETGA_Heal::ReadContext(const FGameplayAbilityActorInfo* ActorInfo,
            IsValid(PC) && PC->IsLocalController() && PC->GetPawn() == OutBody &&
            !PC->IsMoveInputIgnored() && IsValid(Move) && Move->IsMovingOnGround() &&
            !Move->HasRootMotionSources() && !OutBody->GetVelocity().ContainsNaN() &&
-           OutBody->GetVelocity().SizeSquared2D() <= 9.0 &&
+           (UsesUpperBodySlot() || OutBody->GetVelocity().SizeSquared2D() <= 9.0) &&
            (!Practice || Practice->IsPracticeActionIdle()) && IsValid(ActorInfo->GetAnimInstance());
 }
 
@@ -223,8 +229,16 @@ void UETGA_Heal::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     ActiveCommitToken = ActiveMontage->Notifies[0].Notify;
     ActiveCommitTime = ActiveMontage->Notifies[0].GetTime();
     Body->StopJumping();
-    Body->ConsumeMovementInputVector();
-    Body->GetCharacterMovement()->StopMovementImmediately();
+    UCharacterMovementComponent* Movement = Body->GetCharacterMovement();
+    if (UsesUpperBodySlot())
+    {
+        Movement->Velocity = Movement->Velocity.GetClampedToMaxSize2D(Movement->GetMaxSpeed());
+    }
+    else
+    {
+        Body->ConsumeMovementInputVector();
+        Movement->StopMovementImmediately();
+    }
     UAbilityTask_PlayMontageAndWait* Task =
         UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
             this, NAME_None, ActiveMontage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);

@@ -462,7 +462,7 @@ void UETGameplayAssetValidator::ValidateAbility(UBlueprint* Blueprint, UObject* 
         {
             AddIssue(Blueprint, TEXT("ET-HEAL-002"),
                      TEXT("Heal requires valid tags, Amount 1..1000, no Cost/Cooldown GE, one "
-                          "in-place DefaultSlot segment, one native branching Heal Commit before "
+                          "in-place DefaultSlot or ETHealUpperBody segment, one native branching Heal Commit before "
                           "blend-out, no clip notifies."),
                      Issues);
         }
@@ -499,7 +499,7 @@ void UETGameplayAssetValidator::ValidateAbility(UBlueprint* Blueprint, UObject* 
             AddIssue(Blueprint, TEXT("ET-DODGE-002"),
                      TEXT("Dodge requires finite Distance 1..300, Duration .05...50, and an "
                           "in-place legacy montage longer than Duration. Directional sets "
-                          "require four matching in-place DefaultSlot montages."),
+                          "require four matching in-place or eight root-motion DefaultSlot montages."),
                      Issues);
         }
         if (!CastChecked<UETGA_Dodge>(Defaults)->HasValidRecoveryCancelPolicy())

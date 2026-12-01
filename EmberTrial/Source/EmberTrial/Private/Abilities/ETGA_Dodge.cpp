@@ -12,12 +12,15 @@
 #include "Animation/AnimMontage.h"
 #include "Attributes/ETStaminaAttributeSet.h"
 #include "Characters/EmberTrialCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "ETPracticeActionComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayEffect.h"
 #include "Kismet/GameplayStatics.h"
+#include "Framework/ETPlayerController.h"
+#include "TargetLock/ETTargetLockComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogETDodge, Log, All);
 
@@ -69,13 +72,13 @@ bool UETGA_Dodge::ReadCostAmount(const UGameplayEffect* Effect, float Level, flo
 
 bool UETGA_Dodge::HasValidMovementConfiguration() const
 {
-    const auto IsPlayable = [this](const UAnimMontage* Montage)
+    const auto IsPlayable = [this](const UAnimMontage* Montage, bool bRootMotion)
     {
-        return IsValid(Montage) && !Montage->HasRootMotion() &&
+        return IsValid(Montage) && Montage->HasRootMotion() == bRootMotion &&
                FMath::IsFinite(Montage->GetPlayLength()) && Montage->GetPlayLength() > DodgeDuration;
     };
     if (!UETAbilityTask_DodgeMove::IsConfigurationValid(DodgeDistance, DodgeDuration) ||
-        !IsPlayable(DodgeMontage))
+        !IsPlayable(DodgeMontage, false))
     {
         return false;
     }
@@ -83,14 +86,16 @@ bool UETGA_Dodge::HasValidMovementConfiguration() const
     {
         return true;
     }
-    if (DirectionalDodgeMontages.Num() != 4 || !IsPlayable(DirectionalDodgeMontages[0]))
+    const bool bRootMotion = DirectionalDodgeMontages.Num() == 8;
+    if ((!bRootMotion && DirectionalDodgeMontages.Num() != 4) ||
+        !IsPlayable(DirectionalDodgeMontages[0], bRootMotion))
     {
         return false;
     }
     const UAnimMontage* First = DirectionalDodgeMontages[0];
     return Algo::AllOf(DirectionalDodgeMontages, [&](const UAnimMontage* Montage)
     {
-        return IsPlayable(Montage) && Montage->GetSkeleton() == DodgeMontage->GetSkeleton() &&
+        return IsPlayable(Montage, bRootMotion) && Montage->GetSkeleton() == DodgeMontage->GetSkeleton() &&
                FMath::IsNearlyEqual(Montage->GetPlayLength(), First->GetPlayLength()) &&
                FMath::IsNearlyEqual(Montage->BlendIn.GetBlendTime(), First->BlendIn.GetBlendTime()) &&
                FMath::IsNearlyEqual(Montage->BlendOut.GetBlendTime(), First->BlendOut.GetBlendTime()) &&
@@ -104,6 +109,13 @@ UAnimMontage* UETGA_Dodge::SelectDodgeMontage(const FVector& Direction, float Bo
     if (DirectionalDodgeMontages.IsEmpty())
     {
         return DodgeMontage;
+    }
+    if (DirectionalDodgeMontages.Num() == 8)
+    {
+        // Face-sector boundaries are halfway between the eight authored directions.
+        static constexpr int32 AngleToMontage[] = {0, 5, 3, 7, 1, 6, 2, 4};
+        const float Angle = FMath::FindDeltaAngleDegrees(BodyYaw, Direction.Rotation().Yaw);
+        return DirectionalDodgeMontages[AngleToMontage[(FMath::RoundToInt(Angle / 45.0f) + 8) % 8]];
     }
     const FVector Local = FRotator(0.0, BodyYaw, 0.0).UnrotateVector(Direction);
     // Use fore/aft at the diagonal seam, including after a yaw transform.
@@ -273,6 +285,8 @@ bool UETGA_Dodge::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
            !Body->GetVelocity().ContainsNaN() && HasValidMovementConfiguration() &&
            HasValidInvulnerabilityConfiguration() &&
            !Body->GetDodgeWorldDirection().IsNearlyZero() && IsValid(Anim) &&
+           (DirectionalDodgeMontages.Num() != 8 ||
+            Anim->RootMotionMode == ERootMotionMode::RootMotionFromMontagesOnly) &&
            (!Anim->GetCurrentActiveMontage() || bRecovery);
 }
 
@@ -291,13 +305,16 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     } // PreActivate cancellation may synchronously end us.
     const uint32 Serial = ++ActivationSerial;
     bCostSubmitted = false;
+    bRollRecovering = false;
     AEmberTrialCharacter* Body =
         ActorInfo ? Cast<AEmberTrialCharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
     UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
     float Before = 0.0f;
     float MaxStamina = 0.0f;
     float Cost = 0.0f;
-    const FVector Direction = IsValid(Body) ? Body->GetDodgeWorldDirection() : FVector::ZeroVector;
+    bool bHasDirectionalInput = false;
+    const FVector Direction = IsValid(Body) ?
+        Body->GetDodgeWorldDirection(&bHasDirectionalInput) : FVector::ZeroVector;
     UCharacterMovementComponent* Movement = IsValid(Body) ? Body->GetCharacterMovement() : nullptr;
     // GAS PreActivate already attempted cancellation. Do not overwrite an uncancelled action.
     if (!IsValid(Body) || !IsValid(ASC) || !HasValidMovementConfiguration() ||
@@ -314,18 +331,50 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
         return;
     }
+    const bool bRootMotion = DirectionalDodgeMontages.Num() == 8;
+    float ReferenceYaw = Body->GetActorRotation().Yaw;
+    if (bRootMotion && bHasDirectionalInput)
+    {
+        const APlayerController* PC = Cast<APlayerController>(Body->GetController());
+        const AETPlayerController* ETPC = Cast<AETPlayerController>(PC);
+        const UETTargetLockComponent* Lock = ETPC ? ETPC->GetTargetLockComponent() : nullptr;
+        if (PC && (!Lock || !Lock->GetLockedTarget()))
+        {
+            ReferenceYaw = PC->GetControlRotation().Yaw;
+        }
+    }
+    UAnimMontage* const SelectedMontage = SelectDodgeMontage(Direction, ReferenceYaw);
+    FRotator RollRotation = Body->GetActorRotation();
+    if (bRootMotion)
+    {
+        const FVector LocalTravel = SelectedMontage->ExtractRootMotionFromTrackRange(
+            0.0f, SelectedMontage->GetPlayLength(), FAnimExtractContext()).GetTranslation();
+        const FVector WorldTravel = Body->GetMesh()->GetComponentTransform().TransformVectorNoScale(LocalTravel);
+        if (WorldTravel.ContainsNaN() || WorldTravel.SizeSquared2D() < FMath::Square(1.0f))
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
+            return;
+        }
+        RollRotation.Yaw += FMath::FindDeltaAngleDegrees(WorldTravel.Rotation().Yaw, Direction.Rotation().Yaw);
+    }
     Body->StopJumping();
     Body->ConsumeMovementInputVector();
-    Movement->StopMovementImmediately();
-    UAnimMontage* const SelectedMontage = SelectDodgeMontage(Direction, Body->GetActorRotation().Yaw);
+    if (!bRootMotion)
+    {
+        Movement->StopMovementImmediately();
+    }
     MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-        this, NAME_None, SelectedMontage, 1.0f, NAME_None, true, 0.0f, 0.0f, true);
+        this, NAME_None, SelectedMontage, 1.0f, NAME_None, true, bRootMotion ? 1.0f : 0.0f, 0.0f, true);
     if (!MontageTask)
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
         return;
     }
     MontageTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMontageCompleted);
+    if (bRootMotion)
+    {
+        MontageTask->OnBlendOut.AddDynamic(this, &ThisClass::HandleRollBlendOut);
+    }
     MontageTask->OnInterrupted.AddDynamic(this, &ThisClass::HandleMontageAborted);
     MontageTask->OnCancelled.AddDynamic(this, &ThisClass::HandleMontageAborted);
     MontageTask->ReadyForActivation();
@@ -340,27 +389,29 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
         return;
     }
-    // Prepare our source before charging. No movement tick runs inside this synchronous call.
-    MoveTask =
-        UETAbilityTask_DodgeMove::CreateDodgeMove(this, Direction, DodgeDistance, DodgeDuration);
-    if (!MoveTask)
+    if (!bRootMotion)
     {
-        EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
-        return;
+        // In-place assets retain the existing collision-swept displacement source.
+        MoveTask = UETAbilityTask_DodgeMove::CreateDodgeMove(this, Direction, DodgeDistance, DodgeDuration);
+        if (!MoveTask)
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
+            return;
+        }
+        MoveTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMoveCompleted);
+        MoveTask->OnAborted.AddDynamic(this, &ThisClass::HandleMoveAborted);
+        MoveTask->ReadyForActivation();
+        if (Serial != ActivationSerial || !IsActive())
+        {
+            return;
+        }
+        if (!IsValid(MoveTask) || !MoveTask->IsMovementReady())
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
+            return;
+        }
     }
-    MoveTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMoveCompleted);
-    MoveTask->OnAborted.AddDynamic(this, &ThisClass::HandleMoveAborted);
-    MoveTask->ReadyForActivation();
-    if (Serial != ActivationSerial || !IsActive())
-    {
-        return;
-    }
-    if (!IsValid(MoveTask) || !MoveTask->IsMovementReady())
-    {
-        EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
-        return;
-    }
-    // Montage and source exist. Commit once; cancellation cleans the prepared source.
+    // Commit once after the montage and any separate movement source are ready.
     const bool bCommitted = CommitAbility(Handle, ActorInfo, ActivationInfo);
     if (Serial != ActivationSerial || !IsActive())
     {
@@ -389,6 +440,10 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
         return;
     }
+    if (bRootMotion)
+    {
+        Body->SetActorRotation(RollRotation);
+    }
     UE_LOG(LogETDodge, Display,
            TEXT("[M2-02A] Begin Body=%s Serial=%u Before=%.1f After=%.1f Cost=%.1f Dodging=%d"),
            *GetNameSafe(Body), Serial, Before, After, Cost,
@@ -396,6 +451,12 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 }
 
 // ---- 任务信号与统一收尾 ----
+
+void UETGA_Dodge::HandleRollBlendOut()
+{
+    // Keep the dodge owned until completion; only the grounded locomotion gate opens here.
+    bRollRecovering = IsActive() && bCostSubmitted;
+}
 
 void UETGA_Dodge::HandleMontageCompleted()
 {
@@ -435,9 +496,30 @@ void UETGA_Dodge::EndAbility(const FGameplayAbilitySpecHandle Handle,
     }
     // 先使旧激活失效并解绑信号，再让父类结束Task，防销毁回调重复进入。
     ++ActivationSerial;
+    const bool bFinishedRecovery = bRollRecovering && !bWasCancelled;
+    bRollRecovering = false;
+    if (ActorInfo && DirectionalDodgeMontages.Num() == 8 && bCostSubmitted && IsValid(MontageTask))
+    {
+        if (AEmberTrialCharacter* Body = Cast<AEmberTrialCharacter>(ActorInfo->AvatarActor.Get()))
+        {
+            UCharacterMovementComponent* Movement = Body->GetCharacterMovement();
+            const APlayerController* PC = Cast<APlayerController>(Body->GetController());
+            bool bHasDirection = false;
+            const FVector Intent = Body->GetDodgeWorldDirection(&bHasDirection);
+            // Transfer only the part of the current velocity that serves the live movement input.
+            const bool bContinue = bFinishedRecovery && !Body->IsCombatDead() && Movement->IsMovingOnGround() &&
+                IsValid(PC) && !PC->IsMoveInputIgnored() && bHasDirection;
+            const FVector ResumeVelocity = bContinue ?
+                Intent * FMath::Clamp(FVector::DotProduct(Movement->Velocity, Intent), 0.0,
+                                      static_cast<double>(Movement->GetMaxSpeed())) : FVector::ZeroVector;
+            Movement->Velocity.X = ResumeVelocity.X;
+            Movement->Velocity.Y = ResumeVelocity.Y;
+        }
+    }
     if (IsValid(MontageTask))
     {
         MontageTask->OnCompleted.RemoveAll(this);
+        MontageTask->OnBlendOut.RemoveAll(this);
         MontageTask->OnInterrupted.RemoveAll(this);
         MontageTask->OnCancelled.RemoveAll(this);
     }

@@ -24,6 +24,7 @@ public:
     bool HasValidMovementConfiguration() const;
     bool HasValidInvulnerabilityConfiguration() const;
     bool HasValidRecoveryCancelPolicy() const;
+    bool IsRollRecovering() const { return bRollRecovering; }
 
 protected:
     // GAS入口：预检无副作用，启动成功后提交成本，所有退出汇入EndAbility。
@@ -57,7 +58,7 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Dodge")
     TObjectPtr<UAnimMontage> DodgeMontage;
 
-    // Empty keeps the legacy montage. Set order is Forward, Back, Left, Right.
+    // Four in-place directions or eight root-motion directions. Order: F, B, L, R, FL, FR, BL, BR.
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Dodge")
     TArray<TObjectPtr<UAnimMontage>> DirectionalDodgeMontages;
 
@@ -90,10 +91,14 @@ private:
 
     // Activate / End推进序号；同步回调后用它识别已结束或已被替换的激活。
     uint32 ActivationSerial = 0;
+    bool bRollRecovering = false;
     // ApplyCost在UE中为const；该标记只保证本次激活不重复提交，并非第二份体力。
     mutable bool bCostSubmitted = false;
 
     // 任务回调：位移结束可继续播放动画；任一任务中断则取消整次闪避。
+    UFUNCTION()
+    void HandleRollBlendOut();
+
     UFUNCTION()
     void HandleMontageCompleted();
     UFUNCTION()
