@@ -94,3 +94,91 @@ UE 内置 Codex 把 M8-01C 最终验收归档与本指南作为文档提交，�
 - 归档中文 `docs(animation): 完成 M8-01C 验收并规划玩家战斗动作`
 - 实现英文 `feat(animation): polish player dodge, reactions, and ability casts`
 - 实现中文 `feat(animation): 打磨玩家闪避、受击反应与技能施放动作`
+
+## 7. 验收未通过后的 Fab 动作替换试验
+
+用户反馈首次 M8-01D 实机验收失败，指出整组动作混乱。本章记录 Fab 替代候选及复验入口。第 4 节保留首次版本的执行数据。
+
+### 7.1 选型与接入
+
+- 按已验收三连的单手持短刃、起手重心和收刀节奏筛选。Fab 中用于三连的原来源是 Epic Games 的 [Paragon: Shinbi](https://www.fab.com/listings/e3b7b93c-2633-4f60-8cf1-8ee5bf7de4a9)，Personal 和 Professional 均免费。本轮复用 M8-01C 已取得的 UE 5.8 包，挑选同一角色的身体动画，重定向到 Quinn。角色、灰烬短刃和三连都可在同一张图内试。来源及二进制处理按 [资源授权规则](../Introduction.md#73-资源导入与授权记录) 执行。
+- 对照了 [Dynamic Falling & Rolling Animation Pack - Free Asset](https://www.fab.com/listings/68aca290-3b17-4acc-93f7-719d980f17f9) 商品页上的跳扑、滚翻和起身动作分类。此轮保留持刃短步的动作方向。Shinbi 的 `Ability_Dash` 抬脚幅度较大，`Ability_E_Jog_*` 只有约 0.03–0.07 秒。本轮四向用同源持刀起步片段裁出的闪身短步。Q/F 沿用同源施法姿势，移除供应包的特效通知，再按项目时序接事件。
+
+| 试验动作 | Fab 原片段 | 本轮接入 |
+| --- | --- | --- |
+| 前／后／左／右闪避 | `Jog_Fwd_Start`／`Jog_Bwd_Start`／`Jog_Left_Start`／`Jog_Right_Start` | 四段各 0.70 秒，淡入 0.06 秒，淡出 0.13 秒。现有胶囊位移驱动，Montage 负责姿势。 |
+| 普通受击 | `HitReact_Front` | 截取胸肩回弹和收刀，0.567 秒。 |
+| 破势踉跄 | `Stunned_Start`、`Stunned_Loop` | 拼接失衡和短停顿，1.20 秒，末尾淡出回到待机。 |
+| Q 治疗 | `Ability_AttackWolves_StartTarget` | 取胸前收手动作，0.50 秒触发原生治疗通知。 |
+| F 破势 | `Cast` | 取站姿蓄力与施法，0.40 秒触发原生破势通知。 |
+
+候选只接入 `/Game/EmberTrial/Tests/Animation/FabCombatActions/L_ET_FabCombatActionsProbe`。该图的测试玩家以五个专用能力蓝图接入候选 Montage，轻击读取既有 `FabFootAdvance` 三连。复用已验证的 C++ 正常构建，工作树中的源文件、正式玩家资产和旧测试图均无本轮变动。
+
+### 7.2 本地实测与用户复验
+
+- UE 保存了 8 个序列、8 个 Montage、5 个能力蓝图、2 个测试蓝图及 1 张地图。23 个资产校验为 Valid，0 警告，地图成功进入 PIE。文件 SHA-256 与磁盘依赖详见 `EmberTrial/Saved/M8_01D_Fab/CandidateAssets.json`，来源片段、裁切范围和实际绑定见同目录的 `CandidateBindings.json`。
+- PIE 四向和锁定斜向各走 150.05 cm、单次扣 25 体力，收招后停止。左键轻击第一段恢复窗可切入新前闪。按 `4` 两次分别扣 25，均播放新版普通受击。玩家踉跄在约 1.26 游戏秒恢复 Idle，架势 100→0→100。
+- PIE 的 Q 在约 0.505 秒使生命 50→90，次数 3→2。F 在约 0.405 秒使范围内目标架势 100→40，沿用 6 秒冷却。采样、录像路径和生效画面见 `EmberTrial/Saved/M8_01D_Fab/CandidatePIE.json`、`Q_Commit.png`、`F_Commit.png`。
+- **待用户实机验收。** 打开新测试图按 Play。先左键对照三连，再用 W/A/S/D + `2` 和 Tab 锁定斜向看接地与收势。按 `4` 看普通受击并制造可治疗的缺口，再按 Q。靠近训练目标按 F。PIE 控制台输入 `ET_Poise -999` 看玩家踉跄。请分别记录仍有跳姿、脚滑或刀臂穿插的动作，以便定位到对应片段。
+
+### 7.3 验收后交接客户端 Codex
+
+本轮从既有 Fab 包取样，新增的磁盘内容集中在 `EmberTrial/Content/EmberTrial/Tests/Animation/FabCombatActions/` 的 24 个文件。本地另有原 Shinbi 包约 1,269 个文件、既有 Fab 下载目录和 M8-01C 衍生测试图。以 Git 的新旧差异和实际依赖为准核查 CLion 列出的文件。
+
+用户确认通过后，根据最终验收版本生成可直接粘贴给客户端 Codex 的提示词。提示词将列出：
+
+- 拟提交的公开文档、资源登记项与确认为本轮所有的可公开源码。按路径逐项暂存，核对 `git diff --cached --name-only`、`git diff --cached --check` 和 `git lfs status`。
+- 原 Fab 包、本轮衍生序列、Montage、依赖它们的测试蓝图及地图、先前的 `FabFootAdvance`、录像、日志及构建产物的本地保留范围。可将确认属于本地的未跟踪目录加到 `.git/info/exclude` 或从 CLion 索引里排除。保留原文件、现有本机 `.uproject` 和其它未提交改动。公开镜像保留来源和重建说明，私有共享前逐项核对许可、成员和依赖。
+- 推送前复核目标 remote、分支和待推送的整段历史。提交与 Push 以当次验收结果和授权为准。
+
+### 7.4 第二轮反馈及修订
+
+用户指出闪避距离、方向、脚步同步与收势还需修订，普通受击的进出过渡生硬，治疗需要边走边播。验收仍在主工程的 `/Game/EmberTrial/Tests/Animation/FabCombatActions/L_ET_FabCombatActionsProbe`。
+
+| 反馈 | 已保存改动 | 已验证与待验 |
+| --- | --- | --- |
+| 闪避距离、真实四向、脚步和收势 | 用 [Dynamic Falling & Rolling Animation Pack - Free Asset](https://www.fab.com/listings/68aca290-3b17-4acc-93f7-719d980f17f9) 的 UE 5.8 格式导入八向完整翻滚。重定向到 Quinn，保留起身结尾和原根骨轨迹，时长 1.167 秒，淡入／淡出 0.10／0.20 秒。候选 GA 按镜头方向选择八向，锁定时按角色朝向选择，位移由所选 Montage 的 Root Motion 驱动。无输入按角色前方选前滚。胶囊仍走 CharacterMovement 碰撞。测试图把起点和训练目标移到开阔处。改绑后已核对引用并删除四组旧候选短步序列与 Montage。 | 根骨轨迹实测 293.36–351.23 cm。旧 DLL 下直接播放动画，能移动胶囊，独立墙边检查在约 30.23 cm 后停稳。空地直接播放曾观察到后滚在动画结束后还有约 17 cm 的末速位移，能力收尾增加了水平速度清理。按键后的八向选择、走／跑起手、收招续走、墙边、成本和锁定状态等待正式 DLL 回归。 |
+| 普通受击过渡 | 沿用 `HitReact_Front`，原地修订既有候选。保留完整回弹后重定时为 0.733 秒，淡入由 0.04 调整为 0.09 秒，淡出由 0.10 调整为 0.19 秒。 | 测试图按 `4` 播放了修订版，扣 25 生命后恢复 Idle。连续行走受击和视觉过渡待用户复验。 |
+| 边走边治疗 | 候选 AnimBP 保留现有步态与 DefaultSlot，新增 `ETHealUpperBody`，从 `spine_01` 向上混合。候选 Q Montage 切到该槽并保留 0.50 秒的唯一原生提交通知。C++ 仅在上半身治疗时放行地面移动，将普通步速上限减半，默认 500→250 cm/s，锁定横移默认 300→150 cm/s。保留受击取消、跳跃和冲刺门控。 | 旧 DLL 下直接预览上半身 Montage 时槽位激活、脚步仍更新。这个预览的移速为 500 cm/s。半速、走动中按 Q、实际回血和恢复、受击打断等待正常构建后的自动化及 PIE。 |
+
+本轮源包位于 `EmberTrial/Content/DynamicFalling/`，新增 32 个本地文件。候选图目录现有 34 个文件，其中包含本轮 AnimBP、能力绑定和 Fab 衍生动作。另有共享 `SK_Mannequin` 增加槽位登记的资产变更。源码与测试、共享骨架配置以及 Fab 来源／衍生测试内容分别在验收后按最终 diff 核对。公开提交范围与客户端 Codex 的可执行提示词等用户确认通过后生成。源码尚未构建，禁止在旧 DLL 的 PIE 里将 `2` 和 Q 的行为当作本轮验收。
+
+资产绑定、根骨轨迹和动画预览数据位于 `EmberTrial/Saved/M8_01D_Fab/` 的 `Round2_Assets.json`、`Round2_AnimationPIE.json` 和 `Round2_WallAndHit.json`。
+
+### 7.5 正常构建交接和续测
+
+源码已保存。改动路径以仓库根目录为基准，可通过 `git diff --name-only -- EmberTrial/Source` 回读：
+
+- `EmberTrial/Source/EmberTrial/Private/Abilities/ETGA_Dodge.cpp`、`ETGA_Heal.cpp`。
+- `EmberTrial/Source/EmberTrial/Private/Characters/EmberTrialCharacter.cpp`、`ETPlayerMovementComponent.cpp`。
+- `EmberTrial/Source/EmberTrial/Public/Abilities/ETGA_Dodge.h`、`ETGA_Heal.h`、`EmberTrial/Source/EmberTrial/Public/Characters/EmberTrialCharacter.h`。
+- `EmberTrial/Source/EmberTrial/Tests/ETDodgeMovementTests.cpp`、`ETHealAbilityTests.cpp`、`EmberTrial/Source/EmberTrialEditor/Private/Validation/ETGameplayAssetValidator.cpp`。
+
+确认目标 EmberTrial 编辑器已关闭并完全退出后，从客户端 Codex 或 PowerShell 执行：
+
+```powershell
+$build = 'D:\UE5\UE_5.9\Engine\Build\BatchFiles\Build.bat'
+$project = 'E:\UE_Project\Demo\EmberTrial\EmberTrial.uproject'
+$flags = @('-WaitMutex', '-NoHotReloadFromIDE', '-DisableAdaptiveUnity', '-NoUBA', '-MaxParallelActions=2')
+& $build EmberTrialEditor Win64 Development "-Project=$project" @flags
+if ($LASTEXITCODE -ne 0) { throw 'Editor Development build failed' }
+& $build EmberTrial Win64 Development "-Project=$project" @flags
+if ($LASTEXITCODE -ne 0) { throw 'Game Development build failed' }
+```
+
+两项目标成功后，用新进程加载正式 DLL，运行第 4 节六项自动化和 `EmberTrial.M2.Combo.Flow`。继续验证候选资产。PIE 每次先走约半秒再按 `2`，覆盖 W/A/S/D、两组斜向输入、锁定与墙边，观察实际 Montage、位移、落脚和持续按方向时的续走。按 `4` 后要求从步态到受击再回到步态。在站定、行走、锁定横移和冲刺起手中按 Q，核对速度上限、上下身姿势、一次提交、受击中断和速度恢复。第 7.4 节的数据在正常构建和实机复验后补齐。
+
+### 7.6 翻滚接步态与破势扫刀
+
+**翻滚接步态。** 在加载上一版正式 DLL 的主工程测试图中持续按 W，再按 `2`。活跃 Montage 开始淡出后，方向加速度仍为 0，步态的移动驱动为 False，速度降到 0。采样从淡出开始到恢复移动相隔约 **0.236 秒**。本轮源码将八向 Root Motion 翻滚的自然淡出作为地面步态接管点。能力生命周期和动作互斥继续走原耗时，移动输入在淡出时已能推动底层步态。正常收招、有方向输入且仍在地面时，将水平末速投影到当前输入方向，并限制在当前移动速度上限内。松键或中断则清除水平末速。
+
+**破势动作。** Fab 筛选了近战重击、盾击和踩踏。从普通攻击同源角色的本地包中试了 `Ability_CirclingWolves` 和此前未用于最终三连的 `PrimaryMelee_B_Slow`。前者在生效帧仍是抬手施法姿势，最终采用后者的转身扫刀。右手扫过的源动作约 **0.30 秒**对齐 F 的 **0.40 秒**原生通知。导出 `AS_ET_FabAction_BreakPulseSweep` 与 `AM_ET_FabAction_BreakPulseSweep`，全长 **1.333 秒**，Root Motion 关闭，仅绑定测试图的 `GA_ET_FabAction_BreakPulse`。[Paragon: Shinbi](https://www.fab.com/listings/e3b7b93c-2633-4f60-8cf1-8ee5bf7de4a9)
+
+| 项目 | 结果与证据 |
+| --- | --- |
+| 旧版翻滚复现 | `EmberTrial/Saved/M8_01D_Fab/Round3_RollHandoffBefore.json` 保存了淡出、地面步态和水平速度采样。 |
+| 正常构建与自动化 | 2026-12-01 正常构建 `EmberTrialEditor`、`EmberTrial` 两个 Win64 Development 目标均为 `Succeeded`。新进程加载正式 DLL，第 7.5 节七项自动化均为 `Success`，退出码 0。日志位于工程 `Saved/Logs` 的 `M8_01D_75_Editor_20261201_193529.log`、`M8_01D_75_Game_20261201_193529.log` 与 `M8_01D_75_Automation_20261201_193529.log`。 |
+| 新版翻滚 | 用重开的编辑器在 `L_ET_FabCombatActionsProbe` 跑完四个 PIE 场景。持续按 W / A 分别播放前滚 / 左滚，淡出后约 **24 / 29 ms** 恢复步态驱动，淡出至续走均未采到零速度，能力结束时速度 **497.10 / 478.64 cm/s**。在前滚约 **0.522 秒**松开 W 的场景，淡出期间没有移动驱动，收招速度为 **0 cm/s**。原地按 `2` 的场景也在收招后保持 **0 cm/s**。证据为 `EmberTrial/Saved/M8_01D_Fab/Round3_RollHandoffAfter.json`。 |
+| 新版破势 | PIE 真实按 F 播放新 Montage。架势 **100→40**，仅提交一次，冷却 **6 秒**，采样首次生效约 **0.425 秒**；三个改动资产全部 Valid、零警告。候选测试图内动作手感等待用户复验。`Round3_PulsePIE.json` 保存对照结果，`Round3_PulseBefore_Commit.png` 和 `Round3_PulseAfter_Commit.png` 保存前后画面。 |
+
+本小节新增的原生改动为 `Source/EmberTrial/Private/Abilities/ETGA_Dodge.cpp`、`Source/EmberTrial/Public/Abilities/ETGA_Dodge.h`、`Source/EmberTrial/Private/Characters/EmberTrialCharacter.cpp`、`Source/EmberTrial/Public/Characters/EmberTrialCharacter.h`，路径以 `EmberTrial` 工程目录为基准。破势新增两项本地 Fab 衍生资产并修改测试能力蓝图，沿用项目已取得的 Fab 内容包。第 7.5 节的正常构建与七项自动化已核对，淡出接步态的 PIE 结果见上表。Commit 与 Push 提示词继续等用户确认验收结果。
