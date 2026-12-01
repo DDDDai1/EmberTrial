@@ -72,6 +72,35 @@ bool FETDodgeMovementTest::RunTest(const FString& Parameters)
         return false;
     }
 
+    UETGA_Dodge* Directional = NewObject<UETGA_Dodge>();
+    Directional->DodgeMontage = Montage;
+    TestTrue(TEXT("Unset directions retain the legacy montage"),
+             Directional->HasValidMovementConfiguration() &&
+                 Directional->SelectDodgeMontage(FVector::RightVector, 25.0f) == Montage);
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        Directional->DirectionalDodgeMontages.Add(DuplicateObject(Montage, Directional));
+    }
+    TestTrue(TEXT("Four matching direction montages validate"),
+             Directional->HasValidMovementConfiguration());
+    const FVector LocalDirections[] = {
+        FVector(1, 0, 0), FVector(-1, 0, 0), FVector(0, -1, 0), FVector(0, 1, 0),
+        FVector(1, 1, 0), FVector(-1, -1, 0), FVector(1, -2, 0), FVector(-1, 2, 0)};
+    const int32 ExpectedSlots[] = {0, 1, 2, 3, 0, 1, 2, 3};
+    for (const float Yaw : {0.0f, 67.0f, 180.0f})
+    {
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(LocalDirections); ++Index)
+        {
+            const FVector World = FRotator(0.0, Yaw, 0.0).RotateVector(LocalDirections[Index]);
+            TestTrue(TEXT("Directional montage follows body-relative input"),
+                     Directional->SelectDodgeMontage(World.GetSafeNormal2D(), Yaw) ==
+                         Directional->DirectionalDodgeMontages[ExpectedSlots[Index]]);
+        }
+    }
+    Directional->DirectionalDodgeMontages[2] = nullptr;
+    TestFalse(TEXT("Incomplete directions fail the movement preflight"),
+              Directional->HasValidMovementConfiguration());
+
     // 固定30 / 60 / 120步长验证物理积分，不代表实测游戏FPS。
     for (const int32 Rate : {30, 60, 120})
     {

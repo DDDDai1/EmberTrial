@@ -57,6 +57,12 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Dodge")
     TObjectPtr<UAnimMontage> DodgeMontage;
 
+    // Empty keeps the legacy montage. Set order is Forward, Back, Left, Right.
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Dodge")
+    TArray<TObjectPtr<UAnimMontage>> DirectionalDodgeMontages;
+
+    UAnimMontage* SelectDodgeMontage(const FVector& Direction, float BodyYaw) const;
+
     UPROPERTY(Transient)
     TObjectPtr<UAbilityTask_PlayMontageAndWait> MontageTask;
 

@@ -498,7 +498,8 @@ void UETGameplayAssetValidator::ValidateAbility(UBlueprint* Blueprint, UObject* 
         {
             AddIssue(Blueprint, TEXT("ET-DODGE-002"),
                      TEXT("Dodge requires finite Distance 1..300, Duration .05...50, and an "
-                          "in-place montage longer than Duration."),
+                          "in-place legacy montage longer than Duration. Directional sets "
+                          "require four matching in-place DefaultSlot montages."),
                      Issues);
         }
         if (!CastChecked<UETGA_Dodge>(Defaults)->HasValidRecoveryCancelPolicy())

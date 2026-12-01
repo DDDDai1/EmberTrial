@@ -7,6 +7,7 @@
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/ETAbilityTask_DodgeMove.h"
 #include "AbilitySystemComponent.h"
+#include "Algo/AllOf.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Attributes/ETStaminaAttributeSet.h"
@@ -68,10 +69,50 @@ bool UETGA_Dodge::ReadCostAmount(const UGameplayEffect* Effect, float Level, flo
 
 bool UETGA_Dodge::HasValidMovementConfiguration() const
 {
-    return UETAbilityTask_DodgeMove::IsConfigurationValid(DodgeDistance, DodgeDuration) &&
-           IsValid(DodgeMontage) && !DodgeMontage->HasRootMotion() &&
-           FMath::IsFinite(DodgeMontage->GetPlayLength()) &&
-           DodgeMontage->GetPlayLength() > DodgeDuration;
+    const auto IsPlayable = [this](const UAnimMontage* Montage)
+    {
+        return IsValid(Montage) && !Montage->HasRootMotion() &&
+               FMath::IsFinite(Montage->GetPlayLength()) && Montage->GetPlayLength() > DodgeDuration;
+    };
+    if (!UETAbilityTask_DodgeMove::IsConfigurationValid(DodgeDistance, DodgeDuration) ||
+        !IsPlayable(DodgeMontage))
+    {
+        return false;
+    }
+    if (DirectionalDodgeMontages.IsEmpty())
+    {
+        return true;
+    }
+    if (DirectionalDodgeMontages.Num() != 4 || !IsPlayable(DirectionalDodgeMontages[0]))
+    {
+        return false;
+    }
+    const UAnimMontage* First = DirectionalDodgeMontages[0];
+    return Algo::AllOf(DirectionalDodgeMontages, [&](const UAnimMontage* Montage)
+    {
+        return IsPlayable(Montage) && Montage->GetSkeleton() == DodgeMontage->GetSkeleton() &&
+               FMath::IsNearlyEqual(Montage->GetPlayLength(), First->GetPlayLength()) &&
+               FMath::IsNearlyEqual(Montage->BlendIn.GetBlendTime(), First->BlendIn.GetBlendTime()) &&
+               FMath::IsNearlyEqual(Montage->BlendOut.GetBlendTime(), First->BlendOut.GetBlendTime()) &&
+               Montage->SlotAnimTracks.Num() == 1 &&
+               Montage->SlotAnimTracks[0].SlotName == TEXT("DefaultSlot");
+    });
+}
+
+UAnimMontage* UETGA_Dodge::SelectDodgeMontage(const FVector& Direction, float BodyYaw) const
+{
+    if (DirectionalDodgeMontages.IsEmpty())
+    {
+        return DodgeMontage;
+    }
+    const FVector Local = FRotator(0.0, BodyYaw, 0.0).UnrotateVector(Direction);
+    // Use fore/aft at the diagonal seam, including after a yaw transform.
+    const bool bForeAft = FMath::Abs(Local.X) + UE_KINDA_SMALL_NUMBER >= FMath::Abs(Local.Y);
+    if (bForeAft)
+    {
+        return DirectionalDodgeMontages[Local.X >= 0.0 ? 0 : 1];
+    }
+    return DirectionalDodgeMontages[Local.Y < 0.0 ? 2 : 3];
 }
 
 bool UETGA_Dodge::HasValidInvulnerabilityConfiguration() const
@@ -276,8 +317,9 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     Body->StopJumping();
     Body->ConsumeMovementInputVector();
     Movement->StopMovementImmediately();
+    UAnimMontage* const SelectedMontage = SelectDodgeMontage(Direction, Body->GetActorRotation().Yaw);
     MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-        this, NAME_None, DodgeMontage, 1.0f, NAME_None, true, 0.0f, 0.0f, true);
+        this, NAME_None, SelectedMontage, 1.0f, NAME_None, true, 0.0f, 0.0f, true);
     if (!MontageTask)
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
@@ -292,8 +334,8 @@ void UETGA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
         return;
     }
     UAnimInstance* Anim = ActorInfo->GetAnimInstance();
-    if (!IsValid(Anim) || !Anim->GetActiveInstanceForMontage(DodgeMontage) ||
-        ASC->GetAnimatingAbility() != this || !Anim->Montage_IsPlaying(DodgeMontage))
+    if (!IsValid(Anim) || !Anim->GetActiveInstanceForMontage(SelectedMontage) ||
+        ASC->GetAnimatingAbility() != this || !Anim->Montage_IsPlaying(SelectedMontage))
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
         return;
