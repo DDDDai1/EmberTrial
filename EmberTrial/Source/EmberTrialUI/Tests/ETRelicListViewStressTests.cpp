@@ -34,7 +34,7 @@ bool FETRelicListViewStressTest::RunTest(const FString& Parameters)
     }
     UWorld* World = Fixture.GetTestWorld();
     UClass* PanelClass = LoadClass<UUserWidget>(nullptr, TEXT(
-        "/Game/EmberTrial/ui/Inventory/WBP_ETRelicPanel.WBP_ETRelicPanel_C"));
+        "/Game/EmberTrial/UI/Inventory/WBP_ETRelicPanel.WBP_ETRelicPanel_C"));
     if (!TestNotNull(TEXT("Production relic panel Blueprint"), PanelClass))
     {
         return false;
