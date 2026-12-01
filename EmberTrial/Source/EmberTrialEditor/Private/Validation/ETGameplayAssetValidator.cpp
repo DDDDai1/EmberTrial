@@ -1,6 +1,7 @@
 #include "Validation/ETGameplayAssetValidator.h"
 
 #include "Abilities/ETGA_LightAttack.h"
+#include "Abilities/ETGA_MeleeEnemyAttack.h"
 #include "Abilities/ETGA_HitReact.h"
 #include "Abilities/ETGA_Dodge.h"
 #include "Abilities/ETGA_Heal.h"
@@ -53,6 +54,8 @@ UClass* GetGameplayValidationParent(const FString& Package)
         {TEXT("/Game/EmberTrial/Abilities/GA_ET_BreakPulse"), UETGA_BreakPulse::StaticClass()},
         {ETGameplayValidationPaths::PlayerAttackPackage, UETGA_LightAttack::StaticClass()},
         {ETGameplayValidationPaths::EnemyAttackPackage, UETGA_LightAttack::StaticClass()},
+        {TEXT("/Game/EmberTrial/Tests/Animation/MeleeCombat/GA_ET_M8MeleeAttackProbe"),
+         UETGA_MeleeEnemyAttack::StaticClass()},
         {TEXT("/Game/EmberTrial/Abilities/GA_ET_HitReact"), UETGA_HitReact::StaticClass()},
         {TEXT("/Game/EmberTrial/Abilities/GA_ET_Dodge"), UETGA_Dodge::StaticClass()},
         {TEXT("/Game/EmberTrial/Abilities/GA_ET_Heal"), UETGA_Heal::StaticClass()},
@@ -521,18 +524,25 @@ void UETGameplayAssetValidator::ValidateAbility(UBlueprint* Blueprint, UObject* 
 
     const bool bAttack = Defaults->IsA<UETGA_LightAttack>();
 
-    ValidateMontage(
-        Blueprint,
-        Cast<UAnimMontage>(RequireObject(Blueprint, Defaults,
-                                         bAttack ? TEXT("AttackMontage") : TEXT("HitReactMontage"),
-                                         TEXT("ET-GA-001"), Issues)),
-        Issues);
+    const UAnimMontage* PrimaryMontage = Cast<UAnimMontage>(
+        RequireObject(Blueprint, Defaults, bAttack ? TEXT("AttackMontage") : TEXT("HitReactMontage"),
+                      TEXT("ET-GA-001"), Issues));
+    ValidateMontage(Blueprint, PrimaryMontage, Issues);
     if (!bAttack)
     {
         return;
     }
 
     const UETGA_LightAttack* Attack = CastChecked<UETGA_LightAttack>(Defaults);
+    if (const UETGA_MeleeEnemyAttack* MeleeAttack = Cast<UETGA_MeleeEnemyAttack>(Attack);
+        MeleeAttack && !MeleeAttack->HasValidAttackSet(PrimaryMontage))
+    {
+        AddIssue(Blueprint, TEXT("ET-MELEE-001"),
+                 TEXT("Melee enemy needs distinct in-place quick and heavy DefaultSlot montages on the same "
+                      "skeleton. Each needs one branching Attack Window before blend-out and no Combo Window. "
+                      "Disable Combo and configure positive heavy damage, range and cooldown."),
+                 Issues);
+    }
     if (!Attack->HasValidComboConfiguration())
     {
         AddIssue(Blueprint, TEXT("ET-COMBO-001"),
