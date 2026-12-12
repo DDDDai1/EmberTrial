@@ -44,6 +44,10 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Ranged Shot")
     TObjectPtr<UAnimMontage> CastMontage;
 
+    // 旧守卫只配置 CastMontage 时，继续使用原本的单套动作。
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Ranged Shot")
+    TObjectPtr<UAnimMontage> RetreatCastMontage;
+
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Ranged Shot")
     FETRangedShotConfig ShotConfig;
 

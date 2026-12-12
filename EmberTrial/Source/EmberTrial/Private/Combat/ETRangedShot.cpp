@@ -4,6 +4,7 @@
 #include "CollisionQueryParams.h"
 #include "Combat/ETCombatDamage.h"
 #include "Combat/ETCombatProjectile.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameplayEffect.h"
 
@@ -64,17 +65,42 @@ AETCombatProjectile* ETRangedShot::TryFire(
         return nullptr;
     }
 
-    const FVector Origin = Source->GetActorLocation();
-    const FVector Delta = Target->GetActorLocation() - Origin;
     if (!CanAimAt(*Source, *Target, Config))
     {
         return nullptr;
     }
 
+    const FName LaunchSocket = Config.LaunchSocket;
+    FVector Origin = Source->GetActorLocation();
+    if (!LaunchSocket.IsNone())
+    {
+        const USkeletalMeshComponent* Mesh = Source->GetMesh();
+        if (!IsValid(Mesh) || !Mesh->DoesSocketExist(LaunchSocket))
+        {
+            return nullptr;
+        }
+
+        Origin = Mesh->GetSocketLocation(LaunchSocket);
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(ETRangedShotSocketSight), false, Source);
+        Query.AddIgnoredActor(Target);
+        // 挂点可能在模型前方，防止手部穿过遮挡物时越墙发射。
+        if (Origin.ContainsNaN() ||
+            World->LineTraceTestByChannel(Source->GetActorLocation(), Origin, ECC_Visibility, Query) ||
+            World->LineTraceTestByChannel(Origin, Target->GetActorLocation(), ECC_Visibility, Query))
+        {
+            return nullptr;
+        }
+    }
+
     // SpawnActor会执行BeginPlay。先快照发射参数，避免同步回调修改配置。
     const TSubclassOf<UGameplayEffect> DamageEffectClass = Config.DamageEffectClass;
     const float Damage = Config.Damage;
+    const FVector Delta = Target->GetActorLocation() - Origin;
     const FVector Direction = Delta.GetSafeNormal();
+    if (Direction.IsNearlyZero())
+    {
+        return nullptr;
+    }
     const TWeakObjectPtr<AEmberTrialCharacter> WeakSource(Source);
     const TWeakObjectPtr<AEmberTrialCharacter> WeakTarget(Target);
 
@@ -104,8 +130,8 @@ AETCombatProjectile* ETRangedShot::TryFire(
     }
 
     UE_LOG(LogETRangedShot, Display,
-           TEXT("[M4-01C1] Fired Source=%s Target=%s Projectile=%s Distance=%.1f Damage=%.1f"),
+           TEXT("[M4-01C1] Fired Source=%s Target=%s Projectile=%s Distance=%.1f Damage=%.1f Socket=%s Origin=%s"),
            *GetNameSafe(LiveSource), *GetNameSafe(LiveTarget), *GetNameSafe(Shot),
-           Delta.Size(), Damage);
+           Delta.Size(), Damage, *LaunchSocket.ToString(), *Origin.ToCompactString());
     return Shot;
 }

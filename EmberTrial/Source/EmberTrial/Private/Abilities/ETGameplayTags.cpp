@@ -8,6 +8,7 @@ namespace ETGameplayTags
                                "Identifies the single light attack ability.");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Attack_Ranged, "Ability.Attack.Ranged");
     UE_DEFINE_GAMEPLAY_TAG(Event_RangedShot, "Event.Combat.RangedShot");
+    UE_DEFINE_GAMEPLAY_TAG(Event_RangedShot_AfterRetreat, "Event.Combat.RangedShot.AfterRetreat");
     UE_DEFINE_GAMEPLAY_TAG(Cooldown_RangedShot, "Cooldown.RangedShot");
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Attacking, "State.Attacking",
                                "Owned by GAS while a formal attack is active.");

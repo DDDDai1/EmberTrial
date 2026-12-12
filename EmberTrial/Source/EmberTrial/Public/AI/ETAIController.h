@@ -13,6 +13,7 @@ class UAISenseConfig_Sight;
 class UBlackboardData;
 class UBehaviorTree;
 class UBlackboardComponent;
+class UCharacterMovementComponent;
 struct FETRangedShotConfig;
 
 // 每个敌人的感知 / 黑板 / 追击决策所有者；BT节点不缓存另一名敌人的状态。
@@ -99,6 +100,17 @@ private:
     bool bPursuitAllowed = false;
     bool bHoldingDistance = false;
     bool bMeleeAttackAllowed = false;
+    // 退让期间临时让脚步与朝向解耦，退出时只还原原身体的移动组件。
+    struct FRangedRetreat
+    {
+        FVector Start;
+        TWeakObjectPtr<UCharacterMovementComponent> Movement;
+        bool bOrientToMovement;
+        bool bUseDesiredRotation;
+    };
+    TOptional<FRangedRetreat> RangedRetreat;
+    // 仅实际移动并完成拉距的当前目标可获得一次回身射击。
+    bool bUseRetreatShotNext = false;
     // 强制停树会同步触发任务 / Tag回调，期间拒绝重新观察和启动。
     bool bStoppingTree = false;
     double NextMeleeAttemptTime = 0.0;
@@ -123,6 +135,7 @@ private:
     const FETRangedShotConfig* GetRangedShotConfig(const AEmberTrialCharacter& Body) const;
     void UpdateRangedDecision(UBlackboardComponent& Board, AEmberTrialCharacter& Body,
                               AEmberTrialCharacter& Target, float Distance);
+    void EndRangedRetreat();
     void ClearRangedDecision();
 
     // ---- 当前身体 / ASC订阅 ----

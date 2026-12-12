@@ -128,9 +128,18 @@ bool FETRangedShotAbilityTest::RunTest(const FString& Parameters)
         return false;
     }
 
-    const auto Request = [Body](AEmberTrialCharacter* Aim)
+    RangedAbility->RetreatCastMontage = Montage;
+    TestFalse(TEXT("Retreat and stationary casts must be distinct"), RangedAbility->HasValidConfiguration());
+    RangedAbility->RetreatCastMontage = DuplicateObject<UAnimMontage>(Montage, RangedAbility);
+    if (!TestTrue(TEXT("An independent retreat montage with one matching release is valid"),
+                  RangedAbility->HasValidConfiguration()))
     {
-        return Body->RequestRangedShot(Aim) ? 1 : 0;
+        return false;
+    }
+
+    const auto Request = [Body](AEmberTrialCharacter* Aim, bool bAfterRetreat = false)
+    {
+        return Body->RequestRangedShot(Aim, bAfterRetreat) ? 1 : 0;
     };
     const auto Advance = [&Fixture](float Seconds)
     {
@@ -156,6 +165,7 @@ bool FETRangedShotAbilityTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Missing target event rejects"), Request(nullptr), 0);
     TestFalse(TEXT("Rejected request has no cooldown"), IsCooling());
     if (!TestEqual(TEXT("Accept target event"), Request(Target), 1) ||
+        !TestTrue(TEXT("Stationary request plays the primary montage"), ASC->GetCurrentMontage() == Montage) ||
         !TestTrue(TEXT("Attacking tag at windup"),
                   IsCasting() && ASC->HasMatchingGameplayTag(ETGameplayTags::State_Attacking)) ||
         !Advance(.12f))
@@ -208,7 +218,9 @@ bool FETRangedShotAbilityTest::RunTest(const FString& Parameters)
     }
     TestFalse(TEXT("Cooldown expires"), IsCooling());
 
-    if (!TestEqual(TEXT("Next cast accepted"), Request(Target), 1) || !Advance(.12f) ||
+    if (!TestEqual(TEXT("After-retreat cast accepted"), Request(Target, true), 1) ||
+        !TestTrue(TEXT("Retreat event plays the retreat montage"),
+                  ASC->GetCurrentMontage() == RangedAbility->RetreatCastMontage.Get()) || !Advance(.12f) ||
         !TestTrue(TEXT("Actual HitReact interrupts ranged windup"), ASC->TryActivateAbility(Hit, false)))
     {
         return false;

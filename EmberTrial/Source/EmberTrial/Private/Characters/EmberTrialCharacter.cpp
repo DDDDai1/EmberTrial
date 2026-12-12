@@ -249,7 +249,7 @@ FGameplayAbilitySpecHandle AEmberTrialCharacter::GetRangedShotSpecHandle() const
     return IsGameplayReady() && !IsCombatDead() ? RangedShotAbilityHandle : FGameplayAbilitySpecHandle();
 }
 
-bool AEmberTrialCharacter::RequestRangedShot(AEmberTrialCharacter* Target)
+bool AEmberTrialCharacter::RequestRangedShot(AEmberTrialCharacter* Target, bool bAfterRetreat)
 {
     const FGameplayAbilitySpecHandle Handle = GetRangedShotSpecHandle();
     if (!HasAuthority() || CombatTeam != EETCombatTeam::Enemy || !Handle.IsValid() ||
@@ -267,11 +267,15 @@ bool AEmberTrialCharacter::RequestRangedShot(AEmberTrialCharacter* Target)
         return false;
     }
 
-    // 只把本次目标交给该身体实际授予的远程能力。
+    // 在能力激活改变攻击 Tag 前，把本次目标和退让语境一起交给能力。
     FGameplayEventData Event;
     Event.EventTag = ETGameplayTags::Event_RangedShot;
     Event.Instigator = this;
     Event.Target = Target;
+    if (bAfterRetreat)
+    {
+        Event.InstigatorTags.AddTag(ETGameplayTags::Event_RangedShot_AfterRetreat);
+    }
     return ASC->TriggerAbilityFromGameplayEvent(Handle, ASC->AbilityActorInfo.Get(), Event.EventTag, &Event, *ASC);
 }
 

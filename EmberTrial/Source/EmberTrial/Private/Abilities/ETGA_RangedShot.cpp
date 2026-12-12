@@ -17,6 +17,32 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogETRangedShotAbility, Log, All);
 
+namespace
+{
+bool IsValidRangedCastMontage(const UAnimMontage* Montage)
+{
+    if (!IsValid(Montage) || !IsValid(Montage->GetSkeleton()) ||
+        Montage->HasRootMotion() || !Montage->bEnableAutoBlendOut ||
+        !FMath::IsNearlyEqual(Montage->RateScale, 1.0f) ||
+        Montage->CompositeSections.Num() != 1 ||
+        !Montage->CompositeSections[0].NextSectionName.IsNone() || Montage->Notifies.Num() != 1)
+    {
+        return false;
+    }
+
+    const FAnimNotifyEvent& Release = Montage->Notifies[0];
+    const float Time = Release.GetTime();
+    const float BlendOutLead = Montage->BlendOutTriggerTime >= 0.0f
+        ? Montage->BlendOutTriggerTime
+        : Montage->BlendOut.GetBlendTime();
+    return IsValid(Release.Notify) && Release.Notify->IsA<UETAN_RangedShotRelease>() &&
+           Release.IsBranchingPoint() && FMath::IsNearlyEqual(Release.NotifyTriggerChance, 1.0f) &&
+           Release.NotifyFilterType == ENotifyFilterType::NoFiltering && FMath::IsFinite(Time) &&
+           Time > FMath::Max(.05f, Montage->BlendIn.GetBlendTime()) &&
+           Time < Montage->GetPlayLength() - BlendOutLead;
+}
+}
+
 UETGA_RangedShot::UETGA_RangedShot()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
@@ -48,30 +74,17 @@ UETGA_RangedShot::UETGA_RangedShot()
 
 bool UETGA_RangedShot::HasValidConfiguration() const
 {
-    if (!IsValid(CastMontage) || !IsValid(CastMontage->GetSkeleton()) ||
-        CastMontage->HasRootMotion() || !CastMontage->bEnableAutoBlendOut ||
-        !FMath::IsNearlyEqual(CastMontage->RateScale, 1.0f) ||
-        CastMontage->CompositeSections.Num() != 1 ||
-        !CastMontage->CompositeSections[0].NextSectionName.IsNone() ||
-        CastMontage->Notifies.Num() != 1 || GetCostGameplayEffect() ||
-        !GetCooldownGameplayEffect() ||
-        GetCooldownGameplayEffect()->GetClass() != UETRangedShotCooldownEffect::StaticClass() ||
-        !IsValid(ShotConfig.ProjectileClass.Get()) ||
-        ShotConfig.ProjectileClass->HasAnyClassFlags(CLASS_Abstract) ||
-        !ETCombatDamage::IsValidConfiguration(ShotConfig.DamageEffectClass, ShotConfig.Damage) ||
-        !FMath::IsFinite(ShotConfig.MinRange) || !FMath::IsFinite(ShotConfig.MaxRange) ||
-        ShotConfig.MinRange < 1.0f || ShotConfig.MaxRange < ShotConfig.MinRange)
-    {
-        return false;
-    }
-
-    const FAnimNotifyEvent& Release = CastMontage->Notifies[0];
-    const float Time = Release.GetTime();
-    return IsValid(Release.Notify) && Release.Notify->IsA<UETAN_RangedShotRelease>() &&
-           Release.IsBranchingPoint() && FMath::IsNearlyEqual(Release.NotifyTriggerChance, 1.0f) &&
-           Release.NotifyFilterType == ENotifyFilterType::NoFiltering && FMath::IsFinite(Time) &&
-           Time > FMath::Max(.05f, CastMontage->BlendIn.GetBlendTime()) &&
-           Time < CastMontage->GetPlayLength() - CastMontage->BlendOut.GetBlendTime();
+    return IsValidRangedCastMontage(CastMontage) &&
+           (!RetreatCastMontage || (RetreatCastMontage != CastMontage &&
+                                   IsValidRangedCastMontage(RetreatCastMontage) &&
+                                   RetreatCastMontage->GetSkeleton() == CastMontage->GetSkeleton())) &&
+           !GetCostGameplayEffect() && IsValid(GetCooldownGameplayEffect()) &&
+           GetCooldownGameplayEffect()->GetClass() == UETRangedShotCooldownEffect::StaticClass() &&
+           IsValid(ShotConfig.ProjectileClass.Get()) &&
+           !ShotConfig.ProjectileClass->HasAnyClassFlags(CLASS_Abstract) &&
+           ETCombatDamage::IsValidConfiguration(ShotConfig.DamageEffectClass, ShotConfig.Damage) &&
+           FMath::IsFinite(ShotConfig.MinRange) && FMath::IsFinite(ShotConfig.MaxRange) &&
+           ShotConfig.MinRange >= 1.0f && ShotConfig.MaxRange >= ShotConfig.MinRange;
 }
 
 AEmberTrialCharacter* UETGA_RangedShot::ReadSource(const FGameplayAbilityActorInfo* ActorInfo)
@@ -119,6 +132,7 @@ bool UETGA_RangedShot::CanActivateAbility(
     const USkeletalMeshComponent* Mesh = Body->GetMesh();
     return IsValid(Mesh) && IsValid(Mesh->GetSkeletalMeshAsset()) &&
            Mesh->GetSkeletalMeshAsset()->GetSkeleton() == CastMontage->GetSkeleton() &&
+           (ShotConfig.LaunchSocket.IsNone() || Mesh->DoesSocketExist(ShotConfig.LaunchSocket)) &&
            Anim->GetSkelMeshComponent() == Mesh && !Anim->GetCurrentActiveMontage();
 }
 
@@ -139,7 +153,9 @@ void UETGA_RangedShot::ActivateAbility(
 
     ActiveTarget = Target;
     ActiveConfig = ShotConfig;
-    ActiveMontage = CastMontage;
+    const bool bRetreatCast = IsValid(RetreatCastMontage) &&
+        TriggerEventData->InstigatorTags.HasTagExact(ETGameplayTags::Event_RangedShot_AfterRetreat);
+    ActiveMontage = bRetreatCast ? RetreatCastMontage : CastMontage;
     ActiveNotify = Cast<UETAN_RangedShotRelease>(ActiveMontage->Notifies[0].Notify.Get());
     ActiveReleaseTime = ActiveMontage->Notifies[0].GetTime();
 
@@ -211,6 +227,9 @@ void UETGA_RangedShot::ActivateAbility(
         return;
     }
     ActiveInstanceID = Instance->GetInstanceID();
+    UE_LOG(LogETRangedShotAbility, Display, TEXT("[M8-01F] Cast Body=%s Move=%s Montage=%s"),
+           *GetNameSafe(Body), bRetreatCast ? TEXT("AfterRetreat") : TEXT("Stationary"),
+           *GetNameSafe(ActiveMontage.Get()));
 }
 
 void UETGA_RangedShot::HandleRelease(

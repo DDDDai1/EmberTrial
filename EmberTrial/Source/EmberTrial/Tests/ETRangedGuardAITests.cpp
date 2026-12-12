@@ -127,6 +127,14 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     const auto CanFire = [Board]() { return Board->GetValueAsBool(ETBlackboardKeys::CanRangedAttack); };
     const auto CanMove = [Board]() { return Board->GetValueAsBool(ETBlackboardKeys::CanPursue); };
     const auto HasRetreat = [Board]() { return Board->IsVectorValueSet(ETBlackboardKeys::RangedRetreatGoal); };
+    UCharacterMovementComponent* GuardMovement = Guard->GetCharacterMovement();
+    const bool bOriginalOrient = GuardMovement->bOrientRotationToMovement;
+    const bool bOriginalDesired = GuardMovement->bUseControllerDesiredRotation;
+    const auto HasOriginalFacing = [GuardMovement, bOriginalOrient, bOriginalDesired]()
+    {
+        return GuardMovement->bOrientRotationToMovement == bOriginalOrient &&
+               GuardMovement->bUseControllerDesiredRotation == bOriginalDesired;
+    };
 
     PlacePlayer(850.0);
     TestTrue(TEXT("Approach at distance"), CanMove() && !CanFire() && !HasRetreat());
@@ -136,6 +144,30 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Hold until resume threshold"), !CanMove() && CanFire());
     PlacePlayer(790.0);
     TestTrue(TEXT("Pursuit resumes beyond threshold"), CanMove() && !CanFire());
+
+    // Vector MoveTo looks down the path. Even with its focus behind us, face the player.
+    const FVector PriorFocus(0.0, 400.0, 0.0);
+    Controller->SetFocalPoint(PriorFocus, EAIFocusPriority::Gameplay);
+    PlacePlayer(180.0);
+    Controller->SetFocalPoint(Board->GetValueAsVector(ETBlackboardKeys::RangedRetreatGoal),
+                              EAIFocusPriority::Move);
+    Controller->UpdateControlRotation(1.0f / 60.0f);
+    TestTrue(TEXT("Retreat keeps sight facing the player, opposite the path"),
+             Controller->GetFocusActor() == Player &&
+             Controller->GetControlRotation().Vector().GetSafeNormal2D().X > 0.99 &&
+             !GuardMovement->bOrientRotationToMovement && GuardMovement->bUseControllerDesiredRotation);
+    Controller->ClearFocus(EAIFocusPriority::Move);
+    Guard->GetAbilitySystemComponent()->AddLooseGameplayTag(ETGameplayTags::State_HitReact);
+    TestTrue(TEXT("Hit interrupts retreat and restores previous facing and focus"),
+             !HasRetreat() && HasOriginalFacing() && Controller->GetFocalPoint().Equals(PriorFocus));
+    Controller->ClearFocus(EAIFocusPriority::Gameplay);
+    Guard->GetAbilitySystemComponent()->RemoveLooseGameplayTag(ETGameplayTags::State_HitReact);
+    TestTrue(TEXT("Retreat restarts after hit"), HasRetreat() && Controller->GetFocusActor() == Player);
+    Controller->ClearSensedPlayer(TEXT("AutomationLostWhileRetreating"));
+    TestTrue(TEXT("Losing the target drops retreat and its focus"),
+             !HasRetreat() && HasOriginalFacing() && Controller->GetFocusActor() == nullptr);
+    Controller->SetSensedPlayer(Player, TEXT("AutomationReacquired"));
+
     PlacePlayer(200.0);
     TestTrue(TEXT("Retreat gate excludes pursuit and fire"), HasRetreat() && !CanMove() && !CanFire());
     TestTrue(TEXT("Retreat goal points away"), Board->GetValueAsVector(ETBlackboardKeys::RangedRetreatGoal).X < 0.0);
@@ -143,6 +175,15 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Retreat persists across lower bound"), HasRetreat());
     PlacePlayer(600.0);
     TestTrue(TEXT("Clear retreat after separation"), !HasRetreat() && CanFire());
+    TestTrue(TEXT("Repeated decisions preserve original movement settings"),
+             HasOriginalFacing() && Controller->GetFocusActor() == nullptr);
+    TestFalse(TEXT("Player retreat alone keeps stationary cast"), Controller->bUseRetreatShotNext);
+    PlacePlayer(200.0);
+    Guard->SetActorLocation(FVector(-270.0, 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+    Controller->UpdatePursuitDecision();
+    TestTrue(TEXT("Actual guard retreat queues one follow-up cast"),
+             !HasRetreat() && CanFire() && Controller->bUseRetreatShotNext &&
+             HasOriginalFacing() && Controller->GetFocusActor() == nullptr);
 
     AActor* Wall = World->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Sight blocker"), Wall))
@@ -155,7 +196,7 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     Box->RegisterComponent();
-    Wall->SetActorLocation(FVector(300.0, 0.0, 0.0));
+    Wall->SetActorLocation((Guard->GetActorLocation() + Player->GetActorLocation()) * 0.5);
     Controller->UpdatePursuitDecision();
     TestFalse(TEXT("Wall closes fire gate"), CanFire());
     Wall->Destroy();
@@ -179,6 +220,7 @@ bool FETRangedGuardAITest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Real behavior tree task hit the player once"), PlayerASC->GetNumericAttribute(Health), 88.0f);
     TestTrue(TEXT("GAS cooldown keeps the fire gate closed"),
              GuardASC->HasMatchingGameplayTag(ETGameplayTags::Cooldown_RangedShot) && !CanFire());
+    TestFalse(TEXT("Accepted cast clears retreat context"), Controller->bUseRetreatShotNext);
 
     Controller->ClearSensedPlayer(TEXT("Automation"));
     TestTrue(TEXT("Target cleared with all ranged gates closed"),

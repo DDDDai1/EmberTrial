@@ -267,7 +267,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EmberTrial|Combat")
     bool RequestLightAttack();
 
-    bool RequestRangedShot(AEmberTrialCharacter* Target);
+    bool RequestRangedShot(AEmberTrialCharacter* Target, bool bAfterRetreat = false);
     FGameplayAbilitySpecHandle GetRangedShotSpecHandle() const;
 
     UFUNCTION(BlueprintCallable, Category = "EmberTrial|Combat")

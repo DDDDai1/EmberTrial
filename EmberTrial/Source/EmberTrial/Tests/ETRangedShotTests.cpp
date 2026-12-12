@@ -9,6 +9,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -94,6 +95,9 @@ bool FETRangedShotTest::RunTest(const FString& Parameters)
     Invalid = Config;
     Invalid.DamageEffectClass = nullptr;
     Reject(TEXT("Missing damage effect"), Target, Invalid);
+    Invalid = Config;
+    Invalid.LaunchSocket = TEXT("MissingLaunchSocket");
+    Reject(TEXT("Missing launch socket cannot fire from the body center"), Target, Invalid);
 
     MoveTarget(Config.MinRange - 1.0f);
     Reject(TEXT("Inside minimum range"), Target, Config);
@@ -123,6 +127,15 @@ bool FETRangedShotTest::RunTest(const FString& Parameters)
     Wall->Destroy();
 
     TestEqual(TEXT("Rejected requests leave health unchanged"), TargetASC->GetNumericAttribute(Health), 100.0f);
+    USkeletalMesh* Quinn = LoadObject<USkeletalMesh>(nullptr,
+        TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+    if (!TestNotNull(TEXT("Quinn mesh supplies a launch bone"), Quinn))
+    {
+        return false;
+    }
+    Source->GetMesh()->SetSkeletalMeshAsset(Quinn);
+    Config.LaunchSocket = TEXT("hand_r");
+    const FVector Origin = Source->GetMesh()->GetSocketLocation(Config.LaunchSocket);
     AETCombatProjectile* Shot = ETRangedShot::TryFire(Source, Target, Config);
     if (!TestNotNull(TEXT("Clear shot launches"), Shot))
     {
@@ -130,6 +143,7 @@ bool FETRangedShotTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Projectile owner and instigator are the shooter"),
              Shot->GetOwner() == Source && Shot->GetInstigator() == Source);
+    TestTrue(TEXT("Projectile starts at the configured bone"), Shot->GetActorLocation().Equals(Origin, 0.01));
     TestEqual(TEXT("Launch does not damage immediately"), TargetASC->GetNumericAttribute(Health), 100.0f);
     const TWeakObjectPtr<AETCombatProjectile> WeakShot(Shot);
     for (int32 Step = 0; Step < 8; ++Step)

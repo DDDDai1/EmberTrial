@@ -29,6 +29,9 @@ namespace
 // 既有1cm到达容差；不把它与Move请求半径、恢复距离混为一项。
 constexpr float ArrivalTolerance = 1.0f;
 
+// 向矢量目标移动时，导航会持续把 Move 焦点放在身后。独立优先级保留原 Gameplay 焦点。
+constexpr EAIFocusPriority::Type RangedRetreatFocus = EAIFocusPriority::LastFocusPriority + 1;
+
 // ---- 共享存活规则之外，仍需验证本地玩家及双向控制关系 ----
 bool IsLiveLocalPlayer(const AEmberTrialCharacter* BodyCharacter)
 {
@@ -398,8 +401,33 @@ void AETAIController::UpdateRangedDecision(UBlackboardComponent& Board, AEmberTr
     if (Distance <= Config->MinRange + ArrivalTolerance ||
         (bHasRetreat && Distance < RangedRetreatStopDistance))
     {
+        if (!bTreeStarted)
+        {
+            return;
+        }
         UpdateBlackboardDecision(ETBlackboardKeys::CanRangedAttack, false);
         SetPursuitAllowed(false, TEXT("RangedRetreat"), Distance);
+        // 停止旧追击可能同步触发任务结束，先复核身份再接管朝向。
+        if (!bTreeStarted || ObservedBody.Get() != &Body || GetSensedPlayer() != &Target)
+        {
+            return;
+        }
+        UCharacterMovementComponent* Movement = Body.GetCharacterMovement();
+        if (!IsValid(Movement) || !Movement->IsMovingOnGround() || !Body.IsFormalActionIdle())
+        {
+            ClearRangedDecision();
+            return;
+        }
+        if (!RangedRetreat.IsSet())
+        {
+            RangedRetreat.Emplace(FRangedRetreat{
+                Body.GetActorLocation(), Movement, static_cast<bool>(Movement->bOrientRotationToMovement),
+                static_cast<bool>(Movement->bUseControllerDesiredRotation)});
+            bUseRetreatShotNext = false;
+            Movement->bOrientRotationToMovement = false;
+            Movement->bUseControllerDesiredRotation = true;
+            SetFocus(&Target, RangedRetreatFocus);
+        }
         if (!bHasRetreat || FVector::DistSquared2D(Body.GetActorLocation(),
                                                      Board.GetValueAsVector(RetreatKey)) <= FMath::Square(75.0))
         {
@@ -416,9 +444,24 @@ void AETAIController::UpdateRangedDecision(UBlackboardComponent& Board, AEmberTr
         return;
     }
 
+    if (RangedRetreat.IsSet())
+    {
+        if (bHasRetreat)
+        {
+            const FVector Start = RangedRetreat->Start;
+            const FVector RetreatDirection = (Board.GetValueAsVector(RetreatKey) - Start).GetSafeNormal2D();
+            bUseRetreatShotNext = FVector::DotProduct(Body.GetActorLocation() - Start, RetreatDirection) >
+                                  ArrivalTolerance;
+        }
+        EndRangedRetreat();
+    }
     if (bHasRetreat)
     {
         Board.ClearValue(RetreatKey);
+    }
+    if (!bHoldingDistance)
+    {
+        bUseRetreatShotNext = false;
     }
     const UAbilitySystemComponent* ASC = Body.GetAbilitySystemComponent();
     const bool bCanShoot = bHoldingDistance && IsValid(ASC) &&
@@ -429,8 +472,25 @@ void AETAIController::UpdateRangedDecision(UBlackboardComponent& Board, AEmberTr
     UpdateBlackboardDecision(ETBlackboardKeys::CanRangedAttack, bCanShoot);
 }
 
+void AETAIController::EndRangedRetreat()
+{
+    if (!RangedRetreat.IsSet())
+    {
+        return;
+    }
+    if (UCharacterMovementComponent* Movement = RangedRetreat->Movement.Get())
+    {
+        Movement->bOrientRotationToMovement = RangedRetreat->bOrientToMovement;
+        Movement->bUseControllerDesiredRotation = RangedRetreat->bUseDesiredRotation;
+    }
+    RangedRetreat.Reset();
+    ClearFocus(RangedRetreatFocus);
+}
+
 void AETAIController::ClearRangedDecision()
 {
+    EndRangedRetreat();
+    bUseRetreatShotNext = false;
     if (bUseRangedAttack && bBlackboardReady)
     {
         UpdateBlackboardDecision(ETBlackboardKeys::CanRangedAttack, false);
@@ -471,7 +531,7 @@ bool AETAIController::TryRangedAttack()
     const FRotator Facing(0.0f, Offset.Rotation().Yaw, 0.0f);
     SetControlRotation(Facing);
     Body->SetActorRotation(Facing);
-    return Body->RequestRangedShot(Target);
+    return Body->RequestRangedShot(Target, bUseRetreatShotNext);
 }
 
 // ---- 先提交Controller状态，再通知黑板观察者 / 停止移动 ----
