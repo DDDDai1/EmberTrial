@@ -7,6 +7,8 @@
 class AEmberTrialCharacter;
 class USceneComponent;
 class USphereComponent;
+class UStaticMesh;
+class UNiagaraSystem;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 
@@ -32,6 +34,12 @@ protected:
 
 private:
     friend class FETRelicAltarTest;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Altar")
+    TObjectPtr<UStaticMesh> HaloMesh;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Altar")
+    TObjectPtr<UNiagaraSystem> EmberSystem;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EmberTrial|Altar",
               meta = (AllowPrivateAccess = "true"))

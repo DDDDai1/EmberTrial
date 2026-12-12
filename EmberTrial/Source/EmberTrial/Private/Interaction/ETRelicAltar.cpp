@@ -1,5 +1,8 @@
 #include "Interaction/ETRelicAltar.h"
 #include "Interaction/ETRelicAltarSubsystem.h"
+#include "Interaction/ETWaymarkVisuals.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Characters/EmberTrialCharacter.h"
 #include "CollisionQueryParams.h"
 #include "Components/SceneComponent.h"
@@ -52,6 +55,16 @@ void AETRelicAltar::OnConstruction(const FTransform& Transform)
 void AETRelicAltar::BeginPlay()
 {
     Super::BeginPlay();
+    if (bEnabled)
+    {
+        auto* Halo = ETWaymarkVisuals::Mount(*this, HaloMesh, TEXT("AltarHalo"));
+        if (Halo && EmberSystem && FApp::CanEverRender())
+        {
+            UNiagaraFunctionLibrary::SpawnSystemAttached(
+                EmberSystem, Halo, NAME_None, FVector(0.0, 0.0, 6.0), FRotator::ZeroRotator,
+                EAttachLocation::KeepRelativeOffset, true, true, ENCPoolMethod::None, false);
+        }
+    }
     if (UETRelicAltarSubsystem* Registry = GetWorld()->GetSubsystem<UETRelicAltarSubsystem>())
     {
         Registry->RegisterAltar(this);

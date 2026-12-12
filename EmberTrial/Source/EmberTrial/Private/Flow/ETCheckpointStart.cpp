@@ -7,6 +7,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Flow/ETRunSessionSubsystem.h"
+#include "Interaction/ETWaymarkVisuals.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Logging/LogMacros.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogETCheckpointStart, Log, All);
@@ -58,6 +60,29 @@ void AETCheckpointStart::BeginPlay()
 {
     Super::BeginPlay();
     bEndingPlay = false;
+    if (auto* Stone = ETWaymarkVisuals::Mount(*this, WaystoneMesh, TEXT("Waystone"), true))
+    {
+        const int32 Inlay = Stone->GetMaterialIndex(TEXT("Inlay"));
+        if (Inlay != INDEX_NONE)
+        {
+            WaystoneLight = Stone->CreateDynamicMaterialInstance(Inlay);
+        }
+        // 侧边立标独立找地，保持竖直，并与地盘共享当前检查点的同一份动态材质。
+        const double SideOffset = FMath::Max(81.0, 99.0 * Stone->GetComponentScale().X);
+        FHitResult Foot;
+        if (CrownMesh && ETWaymarkVisuals::FloorAt(*this, GetActorLocation() - GetActorRightVector() * SideOffset, Foot))
+        {
+            const FRotator Yaw(0.0, GetActorRotation().Yaw, 0.0);
+            auto* Crown = ETWaymarkVisuals::Attach(*this, CrownMesh, TEXT("WaystoneCrown"),
+                                                   FTransform(Yaw, Foot.ImpactPoint));
+            if (WaystoneLight)
+            {
+                Crown->SetMaterialByName(TEXT("Inlay"), WaystoneLight);
+            }
+        }
+        Marker->SetHiddenInGame(true);
+        Label->SetHiddenInGame(IsValid(WaystoneLight));
+    }
     if (UGameInstance* Instance = GetGameInstance())
     {
         Session = Instance->GetSubsystem<UETRunSessionSubsystem>();
@@ -138,6 +163,11 @@ void AETCheckpointStart::RefreshDisplay()
     }
     const bool bActive =
         Session.IsValid() && Session->IsCheckpointActive(GetWorld(), PlayerStartTag);
+    if (WaystoneLight)
+    {
+        // Drive both the floor inscription and crown from the same authoritative state.
+        WaystoneLight->SetScalarParameterValue(TEXT("Awakened"), bActive ? 1.0f : 0.0f);
+    }
     Label->SetText(
         FText::FromString(bActive ? TEXT("ACTIVE") : ETCheckpointDisplay::InactiveLabel));
     Label->SetTextRenderColor(bActive ? FColor::Green : ETCheckpointDisplay::InactiveColor);

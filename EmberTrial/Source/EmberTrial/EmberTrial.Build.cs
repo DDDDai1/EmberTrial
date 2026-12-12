@@ -19,7 +19,7 @@ public class EmberTrial : ModuleRules
         // Gameplay任务 / 物理只在实现中使用；旧Practice头通过ModuleDirectory私有路径解析。
         PrivateDependencyModuleNames.AddRange(new string[]
         {
-            "GameplayTasks", "PhysicsCore", "SlateCore"
+            "GameplayTasks", "PhysicsCore", "SlateCore", "Niagara"
         });
 
         // 遗物目录集成测试只在Editor编译；Game不引入AssetRegistry依赖。

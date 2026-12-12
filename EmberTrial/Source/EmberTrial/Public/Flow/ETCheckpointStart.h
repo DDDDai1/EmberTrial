@@ -9,6 +9,8 @@ class AEmberTrialCharacter;
 class UETRunSessionSubsystem;
 class UPrimitiveComponent;
 class USphereComponent;
+class UStaticMesh;
+class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 
@@ -29,6 +31,16 @@ protected:
 private:
     UPROPERTY(EditInstanceOnly, Category = "EmberTrial|Checkpoint")
     bool bAutosaveOnActivation = false;
+
+    // Optional so native test starts and older maps retain their original marker.
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Checkpoint")
+    TObjectPtr<UStaticMesh> WaystoneMesh;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Checkpoint")
+    TObjectPtr<UStaticMesh> CrownMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> WaystoneLight;
 
     // ---- Overlap与一次NextTick补查；没有常驻Tick ----
     UFUNCTION()
