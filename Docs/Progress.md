@@ -1,5 +1,7 @@
 # 当前开发进度
 
+2026-12-12 · [M8-02 人物与地标](M8_02_CharacterModels.md) 用户验收通过。四套人物预览、锁定八向步态、祭坛余烬、检查点炉印已验证。实际地形、存档及原始模型保留在本机。下一阶段为 M8-02-Super。
+
 更新于 2026-12-02。**主工程使用 UE 5.9 Preview 2（5.9.0-60738873）。** M8-01C 三段轻击、推进与恢复闪避已验收。M8-01D 开发收尾，双构建、七项自动化与翻滚复测已完成，候选破势动作以第 7.6 节记录为准。**M8-01E 近战敌人动作与出招**已通过用户在隔离图的实机验收，快击 10、延迟重击 16。最近一次用户验收包为 M7-07 Win64 Shipping，5.9 迁移另有 Development 验证包。[M8-01C 验收](Reports/M8_01C_Verification.md) · [M8-01D 执行记录](M8_01D_PlayerCombatActions.md#76-翻滚接步态与破势扫刀) · [M8-01E 操作指南](M8_01E_MeleeEnemyCombat.md) · [M8 路线](M8_Roadmap.md) · [M7-07 验收](Reports/M7_07_Verification.md) · [UE 5.9 迁移记录](UE59_Migration.md)
 
 - 正式工程有 280 份 Source、164 个 cpp（Core 119 / UI 42 / Editor 3）、60 个自动化入口、366 份 Content。来源清单已登记路线的三份纯色材质实例、九张 PBR 贴图、两个主材质及三个 PBR 实例。

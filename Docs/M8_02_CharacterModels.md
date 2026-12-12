@@ -1,6 +1,6 @@
 # M8-02 人物模型
 
-**2026-12-12，四套人物模型暂时通过用户验收。** 使用主工程 `EmberTrial/EmberTrial.uproject`，以采石场、渡槽、炉庭的真实光照和锁定镜头判断。先做玩家和近战样板，再做远程与守关者。本次记录仅覆盖人物外观样板。M8-03 等待明确指令。
+**2026-12-12，M8-02 用户验收通过。** 四套人物预览、锁定八向移动、祭坛与检查点的追加验收均已收口。接下来单独开展 M8-02-Super，按真实玩家的游玩体验迭代，不对外发行。
 
 ## 1. 角色与辨识目标
 
@@ -42,15 +42,38 @@
 
 UE 5.9 在本机串行执行导入脚本。用无渲染进程保存资产，随后在 DX11 编辑器编译材质。法线翻转绿色通道，粗糙度取 G、金属度取 B。首次过早采图时部分敌人呈灰色，等待材质就绪并重新采图后确认有色。测试走临时 PIE 预览，只在当前会话替换外观和清除旧材质覆盖，未写入正式蓝图、地图或共用骨架。每 0.08 秒检查新出现的角色，仅用于此次候选预览，不计入正式运行流程。网格与材质读回数据保留在本机。
 
-第 4 轮 PIE 在 `L_ET_LevelSpace` 通过 13 项检查。四类模型读回 89 根骨骼、原 `ABP_Quinn_C`、对应材质及右手挂点。轻击和闪避请求均成功，闪避前后位置相距约 150.45 cm。近战、混合、守关三场按原生成流程出场，测试施加伤害后门均放行。Stop 重开后重新生效，关闭预览再 Play 读回 `SKM_Quinn_Simple`。进程工作集上限 1,152 MiB，该轮系统可用物理内存最低 2,842 MiB。
+第 4 轮 PIE 在 `L_ET_LevelSpace` 通过 13 项检查。当时四类模型读回 89 根骨骼、原 `ABP_Quinn_C`、对应材质及右手挂点。轻击和闪避请求均成功，闪避前后位置相距约 150.45 cm。近战、混合、守关三场按原生成流程出场，测试施加伤害后门均放行。Stop 重开后重新生效，关闭预览再 Play 读回 `SKM_Quinn_Simple`。进程工作集上限 1,152 MiB，该轮系统可用物理内存最低 2,842 MiB。
 
 这是候选外观复验。三场清场使用测试效果，未代替真实战斗。手部精度、裙甲在大动作中的穿插、守关者二阶段辨识和 Retry／Continue 留给用户复验。尚未制作自定义远景 LOD，未打包或替换 Shipping 资源。
 
-最后一轮直接用下方 Cmd 指令开启和关闭预览，15 项检查均通过，包含前轮检查和两项开关检查。进程正常退出，最低可用物理内存 2,844 MiB。本轮画面与检查日志仅在本机归档。
+人物预览阶段最后一轮直接用下方 Cmd 指令开启和关闭预览，15 项检查均通过，包含前轮检查和两项开关检查。进程正常退出，最低可用物理内存 2,844 MiB。本轮画面与检查日志仅在本机归档。
+
+本机在人物预览通过后增加了三项修改。使用同一工程的玩家、祭坛和检查点蓝图。地图不必另存，`Tools/Preview-Characters.py` 只控制角色模型的会话预览，关闭后仍可验证下列三项。
+
+| 项目 | 当前实现与检查要点 |
+| --- | --- |
+| 锁定移动 | 原玩家仍引用 `ABP_Quinn`，`Use Player Gaits` 关闭。本轮改为 `ABP_ET_Player` 并打开步态，在 `BS_ET_PlayerLocked` 中使用已有八个方向片段和中心待机。按敌我连线计算前后与左右，避免偏肩镜头使横移跑偏。锁定地面移动上限 300 cm/s，解除后恢复自由转向。解锁并松键不触发自由跑收步。 |
+| 祭坛 | 保留原主体与 E 交互。暗石底、铜质双环、十二组刻度与四向尖饰，外径 220 cm。自发光呼吸周期 3.2 秒。`NS_ET_AltarEmbers` 用 UE Niagara 轻量发射器，以 81 cm 为半径、每秒 12 粒、寿命 1.15–2.30 秒发射暖金余烬。 |
+| 检查点 | 地盘八向炉纹与侧边独立立标共享动态材质。未激活呈琥珀金，当前点呈青绿，切换后旧点回金。激活、存档与复活共用原有会话状态。保留旧指示作为缺少资源时的回退。 |
+
+锁定期间，地面可操控时站定也会转向敌人。轻击、闪避等已锁定方向的动作沿用各自的方向规则，恢复操控后再跟随目标。未重新启用旧动作测试图，也未新增 Shift 映射。自由移动随玩家动画蓝图使用已有起停与转向片段。八向片段来自本项目既有资源，本轮重新接入并校正方向。
+
+新增资产放在 `/Game/EmberTrial/Art/Waymarks/`。Blender 生成脚本为 `Tools/Build-TrialWaymarks.py`。UE 侧使用三个静态网格、五份材质和一份 Niagara 系统。每次生成只在 BeginPlay 找地，圆盘用外圈 12 个采样点估算坡度。检查点平缓处直径 190 cm，陡坡处缩至 114 cm。侧立标单独贴地，避让出生中心。装饰不参与碰撞和导航，原 PlayerStart、触发范围、祭坛判定和存档键保持不变。
+
+**本机联调，2026-12-12。** UE 5.9 DX11 在 `L_ET_LevelSpace` 运行 `LandmarkPlay4`，脚本断言 **48/48** 通过。使用 `Artifacts/M8_LevelSpace/QASession` 独立存档，仅启动一个 UE 验证进程，最低可用物理内存 1,877 MiB。完整检查明细为 `Artifacts/M8_02/Polish/pie.json`。
+
+- 遮挡位置按规则拒绝锁定。换到可见位置，角色初始偏转 85°，不按移动键也能转正。通过 Enhanced Input 持续输入八组方向，均进入 `Locked`。采样时面向误差四舍五入到 0.001° 为 0，平面速度约 300 cm/s，解锁后约 500 cm/s。暂停保持目标、落地恢复、松键解锁、切至远程、目标死亡释放、轻击和闪避请求均通过。
+- 初版 B 点以中心法线摆放，部分光纹被坡面覆盖。修订后祭坛、A、B 各取 16 个环边点检查，均无地面遮住光环。两根立标竖直、无碰撞，与各自地盘同色。祭坛仅有一个活动 Niagara 组件，近处交互可打开单页，继续后范围外拒绝。
+- A、B 依次激活，旧点退回金色，死亡重试后 B 保持激活，旧目标清空。直接 Stop 再开测试图，两点回到初始状态，人物预览可关闭。验证中使用定位、临时停止 AI 和测试伤害以复现边界，未替代用户连续实战。未在本轮验证从主菜单 Continue 或 Shipping 包。
+- 本机留图目录为 `Artifacts/M8_02/Polish/`。查看 `ViewRight.png`、`GoldRing.png`、`Front.png`、`Active.png` 和 `ActiveB.png`。离屏相机的阴影偏暗，亮度以正常游戏视口为准。
+
+Editor 与 Win64 Development Game 均在关闭交互式编辑器后常规构建通过。Game 构建的四条 C4996 来自原有 GameplayEffect 的 `StackingType` 用法，本次未改动。最终自动化 **6/6 Success**，包括 `TargetLock.Selection`、`TargetLock.CameraRules`、`Combo.Flow`、`Dodge.Movement`、`Interaction.RelicAltar` 和 `Encounter.CheckpointResume`。本机构建日志位于 `Artifacts/M8_02/Polish/`，自动化与实机日志为 `Artifacts/M8_LevelSpace/TrialMarksTest2.log` 和 `Artifacts/M8_LevelSpace/LandmarkPlay4.log`。已核对资产清单中 20 个人物 UE 文件和 9 个地标文件的 SHA-256。
 
 ## 5. 用户最终验收
 
-1. 用 UE 5.9 打开主工程。公开版本选择 `/Game/EmberTrial/Maps/L_ET_TrialRoute`。本机也可打开 `/Game/EmberTrial/Tests/Environment/LevelSpace/L_ET_LevelSpace`，本次实测使用后者。先不 Play。
+下列步骤保留给后续回归，用户已确认通过。
+
+1. 用 UE 5.9 从本机 `E:/UE_Project/Demo/EmberTrial/EmberTrial.uproject` 打开主工程，选择 `/Game/EmberTrial/Tests/Environment/LevelSpace/L_ET_LevelSpace`。先不 Play。地标在 BeginPlay 时出现，编辑视口中仍可能看到旧占位物。公开仓库使用 `/Game/EmberTrial/Maps/L_ET_TrialRoute` 核对同一套蓝图，私有关卡仅在本机可见。
 2. 打开底部 Output Log，左侧选 **Cmd**，把下面一整行粘贴进去，按一次 Enter。下例假设仓库位于 `E:/UE_Project/Demo`，其他目录请替换路径。
 
 ```text
@@ -59,28 +82,32 @@ py E:/UE_Project/Demo/Tools/Preview-Characters.py
 
 3. 等待日志 `[M8-02] Preview ready for PIE`。首次可能需要等材质编译完毕。选择 **Play → Selected Viewport**，留在同一个编辑器进程。入口应见灰蓝肩布、铜扣与兜帽，第一场是红褐围裙的炉工。若日志显示 `Preview off`，说明已关闭，停止 Play 后再运行一次即可。
 4. 同一个 UE 会话里 Stop 再 Play 不用重复执行。测试后 Stop，再运行同一行关闭，下一次 Play 恢复原模型。重启 UE 也会清除预览。独立游戏与旧包不加载这段预览。
-5. 使用正常游戏镜头从入口走完一轮。第一场绕目标半圈，锁定后观察起手。第二场让近战和远程同框一次，守关者在半血前后各观察一轮。若遇穿插，记录角色、动作、镜头方向和大致时机。
+5. 在第一场从无遮挡处按 Tab 锁定，松开移动键让敌人接近。观察人物能否持续面向目标。依次试 W、WD、D、SD、S、SA、A、WA，检查后退、横移与斜行的脚步，右侧越肩镜头下也应能绕行。试一次解锁同时松键、轻击后横移、跳跃落地、闪避和 P 暂停恢复。第二场有两个目标时试 Z／C 切换，最后击败当前目标，确认自由朝向恢复。
+6. 第一门后找祭坛。靠近观察外圈、余烬和石面衔接，按 E 打开原装配页，继续后走出范围。检查点 A、B 各观察一次激活前后，留意立标竖直、外圈不被坡面盖住，以及人物穿过中心时脚底是否自然。B 激活后如遇死亡，观察 Retry 出生与颜色。Stop 后直接从测试图再 Play，检查是否残留锁定、重复粒子或高亮。
+7. 观察四套人物的脚底、手部和转身衔接。如有异常，给出角色、地标、按键顺序与截图即可。尚未打包验证本轮修改。
 
 ```text
-M8-02 人物模型 用户验收
-测试入口与启动方式：
-玩家正背面、镜头距离、脚底和手部挂点：
-移动、轻击、翻滚、受击与恢复：
-近战体态、手臂与起手可读性：
-远程与近战同框、后撤和发射点：
-守关者轮廓、转阶段、三招与死亡：
-锁定、遮挡、远景细节和最明显穿插：
-Retry / Continue / Stop 重开（未测填未测）：
-最明显的问题及复现方式或截图路径（无填无）：
+M8-02 人物模型追加验收
+测试地图 / 启动方式 / 是否开启人物预览：
+站定持续面向 / 八向脚步与斜行 / 锁定后绕行：
+切目标 / 解锁松键 / 敌人死亡后自由移动：
+轻击、闪避、起跳落地与 P 恢复：
+祭坛底座光圈、余烬、贴地与 E 交互：
+A、B 激活前后颜色 / 立标与坡面 / 通行和镜头：
+Retry 或 Continue（未测填未测）/ Stop 重开：
+最明显问题 / 复现方式或截图路径（无填无）：
 通过或需修改：
 完成时分 / 实际手动分钟：
 ```
 
 ## 6. 验收后的版本管理
 
-模型暂时通过。提交范围限于 `/Game/EmberTrial/Tests/Characters/` 下四套角色各 5 个 UE 资产、`Tools/Preview-Characters.py` 和本指南。公开历史从远端基线单独构建，不含私有关卡地形、原始模型文件、本地实验、缓存或测试记录。
+人物外观预览已独立公开推送至 `origin/main` 的 `237e0ce`，共 22 个文件，包括四套角色的 20 个 UE 测试资产、`Tools/Preview-Characters.py` 和本指南当时的版本。原始 GLB、Blender、FBX、私有关卡和本机测试证据未推送。
+
+锁定、祭坛和检查点通过追加验收。公开版本复用已包含专用步态的玩家蓝图，保留其原有冲刺与受击引用。本机蓝图使用本轮实测配置。公开代码只抽取锁定方向与收步相关的修改，排除未验收的远程守卫实验。私有关卡留在本地历史，不能直接推送本地 main。
 
 | 内容 | 英文建议 | 中文建议 |
 | --- | --- | --- |
-| 人物资产与接入 | `feat(character): fit the trial cast to the shared combat rig` | `feat(character): 为试炼角色适配共用战斗骨架` |
-| 文档与验收 | `docs(character): record character fitting and gameplay review` | `docs(character): 记录人物模型适配与实机验收` |
+| 锁定 | `feat(movement): face the target and strafe in eight directions` | `feat(movement): 锁定时持续朝向目标并支持八向移动` |
+| 地标 | `feat(environment): illuminate the relic altar and checkpoint seals` | `feat(environment): 新增遗物祭坛光环与检查点激活炉印` |
+| 记录 | `docs(character): update M8-02 movement and landmark checks` | `docs(character): 更新 M8-02 锁定步态与地标验收记录` |
