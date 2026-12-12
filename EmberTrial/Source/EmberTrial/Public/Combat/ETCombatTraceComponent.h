@@ -12,6 +12,8 @@ class UAnimMontage;
 class UAnimSequenceBase;
 class UAnimNotifyState;
 class USkeletalMeshComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
 struct FRootMotionSource;
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FETCombatTraceHitSignature, uint32, const FHitResult&);
@@ -31,6 +33,7 @@ public:
     void EndAttack(uint32 Serial);
 
     void CancelActiveAttack();
+    virtual void Deactivate() override;
 
     // Notify资产只转发身份；开关状态与每次攻击的目标集合由本组件持有。
     void SetAttackWindow(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
@@ -47,6 +50,8 @@ protected:
                                FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+    friend class FETBladeSweepTest;
+
     // ---- 蓝图可调采样；世界遮挡与调试绘制沿用既有规则 ----
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Trace")
     FName TraceBoneName = TEXT("hand_r");
@@ -58,6 +63,14 @@ private:
               meta = (ClampMin = "1.0", Units = "cm"))
     float TraceRadius = 25.0f;
 
+    // None 沿用单骨骼模式。指定组件时必须同时提供 ET_EdgeStart 和 ET_EdgeTip。
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Trace")
+    FName BladeComponentName = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Trace",
+              meta = (ClampMin = "1.0", Units = "cm"))
+    float BladeTraceRadius = 4.0f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Trace",
               meta = (ClampMin = "1.0", Units = "cm"))
     float MaxSampleTravel = 200.0f;
@@ -67,6 +80,8 @@ private:
 
     // ---- 每次攻击独立状态；窗口关闭不清SeenTargets，结束才释放 ----
     TWeakObjectPtr<USkeletalMeshComponent> SourceMesh;
+    TWeakObjectPtr<UStaticMeshComponent> ActiveBlade;
+    TWeakObjectPtr<UStaticMesh> ActiveBladeAsset;
     TWeakObjectPtr<UAnimMontage> ExpectedMontage;
     TWeakObjectPtr<UAnimNotifyState> ActiveWindow;
     TOptional<FETAttackSector> ActiveSector;
@@ -86,14 +101,19 @@ private:
     bool bHasPreviousPoint = false;
     bool bBlockedByWorld = false;
     FVector PreviousPoint = FVector::ZeroVector;
+    FVector PreviousTip = FVector::ZeroVector;
+    FVector PreviousBody = FVector::ZeroVector;
 
     // ---- 采样结果分发与统一关闭路径 ----
     bool IsExpectedMontageActive() const;
+    UStaticMeshComponent* FindBlade() const;
+    bool ReadBlade(const UStaticMeshComponent* Blade, FVector& Start, FVector& Tip) const;
+    void SampleBlade(const UWorld& World);
     void SampleSector(const UWorld& World);
     bool StartCharge(const FETAttackCharge& Charge);
     void SampleCharge(const UWorld& World);
     void StopCharge(const TCHAR* Reason);
-    void ProcessHitResults(const TArray<FHitResult>& Hits);
+    void ProcessHitResults(const TArray<FHitResult>& Hits, const UStaticMeshComponent* Blade = nullptr);
     void CloseWindow(const TCHAR* Reason);
     void BlockAttack(const FHitResult& Hit, const TCHAR* Reason);
 };

@@ -5,7 +5,10 @@
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -47,10 +50,61 @@ void UETCombatTraceComponent::BeginPlay()
 bool UETCombatTraceComponent::CanStartAttack() const
 {
     const USkeletalMeshComponent* Mesh = SourceMesh.Get();
-    return IsActive() && IsValid(GetOwner()) && IsValid(Mesh) && ActiveSerial == 0 &&
-           Mesh->GetBoneIndex(TraceBoneName) != INDEX_NONE && !TraceLocalOffset.ContainsNaN() &&
-           FMath::IsFinite(TraceRadius) && TraceRadius >= 1.0f &&
-           FMath::IsFinite(MaxSampleTravel) && MaxSampleTravel >= 1.0f;
+    if (!IsActive() || !IsValid(GetOwner()) || !IsValid(Mesh) || ActiveSerial != 0 ||
+        Mesh->GetBoneIndex(TraceBoneName) == INDEX_NONE ||
+        !FMath::IsFinite(MaxSampleTravel) || MaxSampleTravel < 1.0f)
+    {
+        return false;
+    }
+    if (BladeComponentName.IsNone())
+    {
+        return !TraceLocalOffset.ContainsNaN() && FMath::IsFinite(TraceRadius) && TraceRadius >= 1.0f;
+    }
+    FVector Start, Tip;
+    return ReadBlade(FindBlade(), Start, Tip);
+}
+
+UStaticMeshComponent* UETCombatTraceComponent::FindBlade() const
+{
+    if (!BladeComponentName.IsNone())
+    {
+        TInlineComponentArray<UStaticMeshComponent*> Components(GetOwner());
+        for (UStaticMeshComponent* Component : Components)
+        {
+            if (IsValid(Component) && Component->GetFName() == BladeComponentName)
+            {
+                return Component;
+            }
+        }
+    }
+    return nullptr;
+}
+
+bool UETCombatTraceComponent::ReadBlade(const UStaticMeshComponent* Blade, FVector& Start, FVector& Tip) const
+{
+    const USkeletalMeshComponent* Mesh = SourceMesh.Get();
+    if (!IsValid(Mesh) || !Mesh->IsRegistered() || Mesh->GetBoneIndex(TraceBoneName) == INDEX_NONE ||
+        !IsValid(Blade) || !Blade->IsRegistered() || Blade->GetAttachParent() != Mesh ||
+        Blade->GetAttachSocketName() != TraceBoneName || !IsValid(Blade->GetStaticMesh()) ||
+        Blade->IsUsingAbsoluteLocation() || Blade->IsUsingAbsoluteRotation() || Blade->IsUsingAbsoluteScale() ||
+        !FMath::IsFinite(BladeTraceRadius) || BladeTraceRadius < 1.0f)
+    {
+        return false;
+    }
+    static const FName StartSocket(TEXT("ET_EdgeStart"));
+    static const FName TipSocket(TEXT("ET_EdgeTip"));
+    const UStaticMeshSocket* A = Blade->GetSocketByName(StartSocket);
+    const UStaticMeshSocket* B = Blade->GetSocketByName(TipSocket);
+    if (!IsValid(A) || !IsValid(B))
+    {
+        return false;
+    }
+
+    // 手骨已在本帧更新。直接组合相对变换，避免子组件的缓存姿势滞后一帧。
+    const FTransform Pose = Blade->GetRelativeTransform() * Mesh->GetSocketTransform(TraceBoneName);
+    Start = Pose.TransformPosition(A->RelativeLocation);
+    Tip = Pose.TransformPosition(B->RelativeLocation);
+    return !Start.ContainsNaN() && !Tip.ContainsNaN() && !Start.Equals(Tip, KINDA_SMALL_NUMBER);
 }
 
 bool UETCombatTraceComponent::IsExpectedMontageActive() const
@@ -86,6 +140,8 @@ uint32 UETCombatTraceComponent::BeginAttack(UAnimMontage* Montage, int32 Montage
         ++SerialCounter;
     }
     ActiveSerial = SerialCounter;
+    ActiveBlade = FindBlade();
+    ActiveBladeAsset = ActiveBlade.IsValid() ? ActiveBlade->GetStaticMesh().Get() : nullptr;
     SeenTargets.Reset();
     WindowCount = 0;
     SweepCount = 0;
@@ -94,8 +150,9 @@ uint32 UETCombatTraceComponent::BeginAttack(UAnimMontage* Montage, int32 Montage
     bWindowOpen = false;
     ActiveWindow.Reset();
     SetComponentTickEnabled(false);
-    UE_LOG(LogETCombatTrace, Display, TEXT("[M1-04B1] Arm Owner=%s Serial=%u MontageID=%d"),
-           *GetNameSafe(GetOwner()), ActiveSerial, ActiveMontageInstanceID);
+    UE_LOG(LogETCombatTrace, Display, TEXT("[M1-04B1] Arm Owner=%s Serial=%u MontageID=%d Source=%s"),
+           *GetNameSafe(GetOwner()), ActiveSerial, ActiveMontageInstanceID,
+           ActiveBlade.IsValid() ? *ActiveBlade->GetName() : *TraceBoneName.ToString());
     return ActiveSerial;
 }
 
@@ -117,7 +174,7 @@ void UETCombatTraceComponent::SetAttackWindow(USkeletalMeshComponent* Mesh,
         }
         return;
     }
-    if (bBlockedByWorld || !IsExpectedMontageActive())
+    if (!IsActive() || bBlockedByWorld || !IsExpectedMontageActive())
     {
         return;
     }
@@ -185,7 +242,7 @@ void UETCombatTraceComponent::BlockAttack(const FHitResult& Hit, const TCHAR* Re
     CloseWindow(Reason);
 }
 
-// ---- 几何采样：有效点、身体到拳遮挡、连续扫掠 ----
+// ---- 在动画窗口内按类型采样，未指定道具的角色沿用原单点轨迹 ----
 
 void UETCombatTraceComponent::TickComponent(float DeltaTime, ELevelTick TickType,
                                             FActorComponentTickFunction* ThisTickFunction)
@@ -215,6 +272,11 @@ void UETCombatTraceComponent::TickComponent(float DeltaTime, ELevelTick TickType
     if (Mesh->GetBoneIndex(TraceBoneName) == INDEX_NONE)
     {
         CloseWindow(TEXT("SourceLost"));
+        return;
+    }
+    if (!BladeComponentName.IsNone())
+    {
+        SampleBlade(*World);
         return;
     }
 
@@ -260,6 +322,96 @@ void UETCombatTraceComponent::TickComponent(float DeltaTime, ELevelTick TickType
 #endif
 
     ProcessHitResults(Hits);
+}
+
+void UETCombatTraceComponent::SampleBlade(const UWorld& World)
+{
+    UStaticMeshComponent* Blade = ActiveBlade.Get();
+    FVector Start, Tip;
+    if (!ReadBlade(Blade, Start, Tip) || Blade->GetStaticMesh() != ActiveBladeAsset.Get())
+    {
+        CloseWindow(TEXT("BladeLost"));
+        return;
+    }
+
+    const FVector Body = GetOwner()->GetActorLocation();
+    if (!bHasPreviousPoint)
+    {
+        // 开窗首帧覆盖整条可见线段，不从上一段或预备姿势起扫。
+        PreviousPoint = Start;
+        PreviousTip = Tip;
+        PreviousBody = Body;
+        bHasPreviousPoint = true;
+    }
+    else if (FVector::DistSquared(PreviousPoint, Start) > FMath::Square(MaxSampleTravel) ||
+             FVector::DistSquared(PreviousTip, Tip) > FMath::Square(MaxSampleTravel) ||
+             FVector::DistSquared(PreviousBody, Body) > FMath::Square(MaxSampleTravel))
+    {
+        CloseWindow(TEXT("SampleJump"));
+        return;
+    }
+
+    // 按两帧的方向做球面插值。直接插值两端会在大转角时缩短中间帧，漏掉外沿。
+    const FVector OldEdge = PreviousTip - PreviousPoint;
+    const FVector NewEdge = Tip - Start;
+    const double OldLength = OldEdge.Size();
+    const double NewLength = NewEdge.Size();
+    const FQuat Rotation = FQuat::FindBetweenNormals(OldEdge / OldLength, NewEdge / NewLength);
+    const double Travel = FVector::Distance(PreviousPoint, Start) +
+        FMath::Max(OldLength, NewLength) * Rotation.GetAngle() + FMath::Abs(NewLength - OldLength);
+    constexpr int32 MaxSteps = 96;
+    if (!FMath::IsFinite(Travel) || Travel > MaxSteps * BladeTraceRadius)
+    {
+        CloseWindow(TEXT("SampleJump"));
+        return;
+    }
+    const int32 Steps = FMath::Max(1, FMath::CeilToInt(Travel / BladeTraceRadius));
+    const uint32 Serial = ActiveSerial;
+    const TWeakObjectPtr<UAnimNotifyState> Token = ActiveWindow;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(ETBladeSweep), false, GetOwner());
+    Params.bFindInitialOverlaps = true;
+    const FCollisionShape Shape = FCollisionShape::MakeSphere(BladeTraceRadius);
+    TArray<FHitResult> Hits;
+    for (int32 Step = 1; Step <= Steps; ++Step)
+    {
+        const double Alpha = static_cast<double>(Step) / Steps;
+        const FVector A = FMath::Lerp(PreviousPoint, Start, Alpha);
+        const FVector B = Step == Steps ? Tip : A +
+            FQuat::Slerp(FQuat::Identity, Rotation, Alpha).RotateVector(OldEdge / OldLength) *
+            FMath::Lerp(OldLength, NewLength, Alpha);
+        FHitResult Blocker;
+        if (World.LineTraceSingleByChannel(Blocker, FMath::Lerp(PreviousBody, Body, Alpha), A,
+                                           ECC_Visibility, Params))
+        {
+            BlockAttack(Blocker, TEXT("BodyToBladeBlocked"));
+            return;
+        }
+
+        // 每段从近端到远端查询，物体阻挡后立即终止，不能在掩体后方再起一条独立射线。
+        Hits.Reset();
+        World.SweepMultiByChannel(Hits, A, B, FQuat::Identity, ECC_Visibility, Shape, Params);
+        ++SweepCount;
+#if ENABLE_DRAW_DEBUG
+        if (bDrawDebug)
+        {
+            DrawDebugLine(&World, A, B, Step == Steps ? FColor::Cyan : FColor::Yellow, false, .12f, 0, 1.f);
+            if (Step == Steps)
+            {
+                DrawDebugCapsule(&World, (A + B) * .5, FVector::Distance(A, B) * .5 + BladeTraceRadius,
+                                 BladeTraceRadius, FQuat::FindBetweenNormals(FVector::UpVector, (B - A).GetSafeNormal()),
+                                 FColor::Cyan, false, .12f);
+            }
+        }
+#endif
+        ProcessHitResults(Hits, Blade);
+        if (ActiveSerial != Serial || !bWindowOpen || ActiveWindow != Token || !IsValid(GetOwner()))
+        {
+            return;
+        }
+    }
+    PreviousPoint = Start;
+    PreviousTip = Tip;
+    PreviousBody = Body;
 }
 
 void UETCombatTraceComponent::SampleSector(const UWorld& World)
@@ -369,12 +521,23 @@ void UETCombatTraceComponent::StopCharge(const TCHAR* Reason)
            *GetNameSafe(Character), ActiveSerial, Reason, Travel);
 }
 
-// 候选分发保留碰撞返回顺序：先同次去重 / 广播，再处理阻挡；不在这里施加伤害。
-void UETCombatTraceComponent::ProcessHitResults(const TArray<FHitResult>& Hits)
+// 保留碰撞返回顺序，按本次攻击去重。伤害由订阅方处理。
+void UETCombatTraceComponent::ProcessHitResults(const TArray<FHitResult>& Hits, const UStaticMeshComponent* Blade)
 {
     const uint32 SampleSerial = ActiveSerial;
+    const TWeakObjectPtr<UAnimNotifyState> SampleWindow = ActiveWindow;
+    // UE 同 Time 将触碰排在阻挡之前。双点轨迹只允许严格早于墙体的候选，含起点重叠。
+    const FHitResult* Wall = Blade ? Hits.FindByPredicate([](const FHitResult& Hit)
+    {
+        return Hit.bBlockingHit && !Cast<APawn>(Hit.GetActor());
+    }) : nullptr;
     for (const FHitResult& Hit : Hits)
     {
+        if (Wall && Hit.Time >= Wall->Time)
+        {
+            BlockAttack(*Wall, TEXT("SweepBlocked"));
+            return;
+        }
         APawn* Target = Cast<APawn>(Hit.GetActor());
         if (IsValid(Target) && Target != GetOwner())
         {
@@ -382,14 +545,32 @@ void UETCombatTraceComponent::ProcessHitResults(const TArray<FHitResult>& Hits)
             if (!SeenTargets.Contains(Key))
             {
                 SeenTargets.Add(Key);
+#if ENABLE_DRAW_DEBUG
+                if (bDrawDebug)
+                {
+                    DrawDebugPoint(GetWorld(), Hit.ImpactPoint, 14.f, FColor::Green, false, .35f);
+                }
+#endif
                 UE_LOG(LogETCombatTrace, Display,
                        TEXT("[M1-04B1] Candidate Owner=%s Serial=%u Target=%s"),
                        *GetNameSafe(GetOwner()), SampleSerial, *GetNameSafe(Target));
                 OnTraceHit.Broadcast(SampleSerial, Hit);
                 // 真实伤害回调可能同步取消当前攻击、开启新Serial或销毁身体。
-                if (ActiveSerial != SampleSerial || !bWindowOpen || !IsValid(GetOwner()))
+                if (ActiveSerial != SampleSerial || !bWindowOpen || ActiveWindow != SampleWindow ||
+                    !IsValid(GetOwner()))
                 {
                     return;
+                }
+                // 同一批命中之间也可能卸下或销毁道具，不能等到下一次扫掠才检查。
+                if (Blade)
+                {
+                    FVector Start, Tip;
+                    if (ActiveBlade.Get() != Blade || !ReadBlade(Blade, Start, Tip) ||
+                        Blade->GetStaticMesh() != ActiveBladeAsset.Get())
+                    {
+                        CloseWindow(TEXT("BladeLost"));
+                        return;
+                    }
                 }
             }
         }
@@ -402,6 +583,12 @@ void UETCombatTraceComponent::ProcessHitResults(const TArray<FHitResult>& Hits)
 }
 
 // ---- 撤销与EndPlay；关闭窗口是幂等的停Tick兜底 ----
+
+void UETCombatTraceComponent::Deactivate()
+{
+    CancelActiveAttack();
+    Super::Deactivate();
+}
 
 void UETCombatTraceComponent::CancelActiveAttack()
 {
@@ -426,6 +613,8 @@ void UETCombatTraceComponent::EndAttack(uint32 Serial)
     ActiveSerial = 0;
     ActiveMontageInstanceID = INDEX_NONE;
     ExpectedMontage.Reset();
+    ActiveBlade.Reset();
+    ActiveBladeAsset.Reset();
     SeenTargets.Reset();
 }
 
