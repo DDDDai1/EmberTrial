@@ -13,6 +13,7 @@ void UETPlayerAnimInstance::NativeInitializeAnimation()
     LastPivot = 0;
     bDriven = false;
     bSprintDrive = false;
+    bLockedGait = false;
 }
 
 void UETPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -22,6 +23,7 @@ void UETPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
     const auto* Move = Body ? Cast<UETPlayerMovementComponent>(Body->GetCharacterMovement()) : nullptr;
     const bool bPreviouslyDriven = bDriven;
     const bool bPreviouslySprinting = bSprintDrive;
+    const bool bPreviouslyLocked = bLockedGait;
     const FVector Velocity = Move ? Move->Velocity : FVector::ZeroVector;
     const FVector Local = Body ? Body->GetActorTransform().InverseTransformVectorNoScale(Velocity)
                                : FVector::ZeroVector;
@@ -36,7 +38,9 @@ void UETPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
     const bool bFree = bGroundControl && !bLockedGait;
     const bool bStarting = bFree && bDriven && !bPreviouslyDriven && PreviousSpeed < 110.0f;
-    const bool bStopping = bFree && !bDriven && bPreviouslyDriven && PreviousSpeed >= 90.0f;
+    // 解锁与松键可能落在同一帧。锁定横移没有自由跑的制动距离，不应触发收步片段。
+    const bool bStopping = bFree && !bPreviouslyLocked && !bDriven &&
+        bPreviouslyDriven && PreviousSpeed >= 90.0f;
     bRunStart = bStarting && !bSprintDrive;
     bSprintStart = bStarting && bSprintDrive;
     bSprintStop = bStopping && bPreviouslySprinting;

@@ -2,6 +2,8 @@
 
 #include "Characters/EmberTrialCharacter.h"
 #include "Characters/ETPlayerMovementComponent.h"
+#include "Framework/ETPlayerController.h"
+#include "TargetLock/ETTargetLockComponent.h"
 #include "ETPracticeActionComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
@@ -876,25 +878,27 @@ void AEmberTrialCharacter::Move(const FInputActionValue& Value)
         return;
     }
 
-    // input is a Vector2D
-    FVector2D MovementVector = Value.Get<FVector2D>();
-
-    if (Controller != nullptr)
+    if (!Controller)
     {
-        // find out which way is forward
-        const FRotator Rotation = Controller->GetControlRotation();
-        const FRotator YawRotation(0, Rotation.Yaw, 0);
-
-        // get forward vector
-        const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-
-        // get right vector
-        const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-
-        // add movement
-        AddMovementInput(ForwardDirection, MovementVector.Y);
-        AddMovementInput(RightDirection, MovementVector.X);
+        return;
     }
+
+    // The shoulder camera is offset. Circle the target itself, even while the camera catches up.
+    double Yaw = Controller->GetControlRotation().Yaw;
+    if (bUsePlayerGaits && GetCharacterMovement()->IsMovingOnGround())
+    {
+        const auto* PC = Cast<AETPlayerController>(Controller);
+        const auto* Lock = PC ? PC->GetTargetLockComponent() : nullptr;
+        if (const auto* Target = Lock ? Lock->GetLockedTarget() : nullptr)
+        {
+            const FVector Offset = Target->GetActorLocation() - GetActorLocation();
+            Yaw = Offset.SizeSquared2D() > FMath::Square(10.0) ? Offset.Rotation().Yaw : GetActorRotation().Yaw;
+        }
+    }
+    const FVector2D Axis = Value.Get<FVector2D>();
+    const FRotationMatrix Basis(FRotator(0.0, Yaw, 0.0));
+    AddMovementInput(Basis.GetUnitAxis(EAxis::X), Axis.Y);
+    AddMovementInput(Basis.GetUnitAxis(EAxis::Y), Axis.X);
 }
 
 void AEmberTrialCharacter::StartPracticeAwareJump()
