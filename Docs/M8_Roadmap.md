@@ -1,13 +1,13 @@
 # M8 试炼路线与角色动作
 
-本地整合版完成 M8-03 与 M8-04 自验。Win64 Development 的 Editor 和 Game 均构建成功，62 项自动化全部通过。历史文件名与日志标签保留旧编号，章节编号以这里为准。M8-05 尚未开始。
+M8-03 与 M8-04 整合版已按实机反馈返修，等待玩家复看。UE 5.9 本地整合版已完成 Win64 Development 编辑器、游戏双构建，63 项自动化均通过。公开版本沿用旧资源，本次单独核对了代码依赖和旧配置兼容性。历史文件名与日志标签保留旧编号，章节编号以这里为准。M8-05 尚未开始。
 
 | 阶段 | 当前结果 |
 | --- | --- |
 | M8-01 关卡 | 正式路线包含采石场、渡槽和炉庭，关卡素材仅保留在开发机。 |
 | M8-02 人物 | [四套角色与场景交互](M8_02_CharacterModels.md) 已验收。 |
 | M8-03 轻击 | [动作挂点采样与测试](M8_03_CinderSigil.md) 已完成，正式角色配置仅保留在开发机。 |
-| M8-04 动作 | 复核玩家、近战、远程和守关者。公开代码覆盖远程退让与回射及三组回归。 |
+| M8-04 动作 | 复核玩家、近战、远程和守关者。公开代码覆盖祭坛、近距血条、打击反馈、退让回射、死亡清理和配套测试。 |
 | M8-05 联调 | 等待用户。 |
 
 ### 如何复验公开的远程守卫改动
@@ -23,6 +23,30 @@ Automation RunTests EmberTrial.M4.Combat.RangedShotAbility
 ```
 
 本次实测来自本地整合版。将守卫与玩家置于相距 180 cm 的可见直线，守卫后撤到约 478 cm，回射后玩家生命 88 → 76。复验还覆盖失去目标、受击中断、旧配置和冷却。公开仓库没有本地整合版的整套动画、地图或角色覆盖，因此这里的实机数据只描述本地版本。
+
+### 实机反馈返修
+
+正式整合版根据玩家反馈更新了近战手部与急停换步、法环与施法、三连节奏、两阶段步态和倒地消散。重做后的视觉资产、地编和依赖专用骨架与动画蓝图的足部修正保留在本机。以下公开代码继续支持原有配置。
+
+| 观察点 | 在编辑器里怎样核对 |
+| --- | --- |
+| 祭坛 | 从前后左右接近，角色应在底座前停住。只显示一个 E，离开范围或进菜单后收起。列表首屏全部可读，选中项换色，滚动后回选不会残留旧颜色。 |
+| 近距状态 | 可见敌人在 9 米内出现生命与架势条，超过 10 米收起。玩家和敌人前后重合时，血条与玩家头顶拉开距离。移开镜头后平滑回位，旁边目标的血条保持原高度。Tab 仍保留锁定对象，切换目标不会重复叠条。 |
+| 轻击反馈 | 首次实际扣血短暂减慢本段动作，空挥、被遮挡和同段第二个目标不重复触发。相机反馈可通过 ContactCameraScale 关闭。 |
+| 远程守卫 | 保留无新挂件的旧配置。可选 ET.CastOrigin 随右手定位。自由镜头只在守卫被玩家遮住时尝试侧移，方向继续由玩家控制。 |
+| 倒地 | 敌人死亡即清点并释放阻挡，倒地结束后退出。若配有消散材质，先写入本次倒地的参数再切换，编辑器在倒地期间尝试异步准备父材质着色器。缺少专用材质和 Niagara 资产时依旧完成清理。玩家失败界面和重试独立。 |
+
+公开版在菜单内收起祭坛 E 与敌人标记，四张原有状态卡仍沿用公开版布局。在编辑器控制台一次运行一条命令。构建、回归与 PIE 结果来自本地整合版，公开代码另做依赖和旧配置检查。
+
+```text
+Automation RunTests EmberTrial.M3.Interaction.RelicAltar
+Automation RunTests EmberTrial.UI.Relics.ListViewStress
+Automation RunTests EmberTrial.UI.TargetLock.MarkerRules
+Automation RunTests EmberTrial.M2.TargetLock.CameraRules
+Automation RunTests EmberTrial.M2.Combo.Flow
+Automation RunTests EmberTrial.M4.Combat.RangedShot
+Automation RunTests EmberTrial.M4.Encounter.Mixed
+```
 
 ## M8-01 关卡地形与空间
 
@@ -64,7 +88,7 @@ Automation RunTests EmberTrial.M4.Combat.RangedShotAbility
 
 以下为早期动作分工和对照基线。玩家连段、翻滚与治疗现在由正式角色和动作配置共同验证。正式资源、游戏画面和试炼进度保留在本机。
 
-M8-01A 已通过玩家 AnimBP、原地步态、空中状态、Montage 和 Blender 出片流程验收。M8-01B 的起停、转身、冲刺和锁定方向步态已接入正式试炼并通过验收。M8-01C 三段轻击、随脚步推进、本地副本正式路线和恢复闪避均已验收。M8-01D 玩家闪避、反应与技能动作已完成开发，构建、七项自动化及翻滚复测见该批记录。M8-01E 已通过测试图近战动作与出招验收。之后制作远程守卫、守关者动作及共用死亡表现。动作模块联合验收通过后进入 M8-02。[M8-01A 基准](M8_01A_PlayerLocomotion.md) · [M8-01B 验收](Reports/M8_01B_Verification.md) · [M8-01C 验收](Reports/M8_01C_Verification.md) · [M8-01D 执行记录](M8_01D_PlayerCombatActions.md#76-翻滚接步态与破势扫刀) · [M8-01E 操作指南](M8_01E_MeleeEnemyCombat.md)
+M8-01A 已通过玩家 AnimBP、原地步态、空中状态、Montage 和 Blender 出片流程验收。M8-01B 的起停、转身、冲刺和锁定方向步态已接入正式试炼并通过验收。M8-01C 三段轻击、随脚步推进、本地副本正式路线和恢复闪避均已验收。M8-01D 玩家闪避、反应与技能动作已完成开发，构建、七项自动化及翻滚复测见该批记录。M8-01E 已通过测试图近战动作与出招验收。远程守卫、守关者和共用死亡表现随后接入。动作模块现归入 M8-04。[M8-01A 基准](M8_01A_PlayerLocomotion.md) · [M8-01B 验收](Reports/M8_01B_Verification.md) · [M8-01C 验收](Reports/M8_01C_Verification.md) · [M8-01D 执行记录](M8_01D_PlayerCombatActions.md#76-翻滚接步态与破势扫刀) · [M8-01E 操作指南](M8_01E_MeleeEnemyCombat.md)
 
 ### 动作交付
 
