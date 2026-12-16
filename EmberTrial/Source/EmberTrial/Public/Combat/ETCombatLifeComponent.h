@@ -7,9 +7,13 @@
 
 class AEmberTrialCharacter;
 class UAbilitySystemComponent;
+class UAnimMontage;
 class UETGA_HitReact;
 class UETCombatLifeComponent;
+class UMaterialInterface;
+class UNiagaraSystem;
 struct FOnAttributeChangeData;
+struct FHitResult;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FETCombatDeathSealed, UETCombatLifeComponent*);
 
@@ -24,12 +28,13 @@ public:
 
     bool RequestHitReact();
     bool RequestHitReactFromPoiseDamage();
+    float GetDeathPresentationDelay() const;
     bool IsDead() const
     {
         return bDead;
     }
 
-    // Trace / 能力 / 移动 / 动画封锁完成后才通知失败流程，EndPlay先清空监听。
+    // Trace、能力和移动封锁后通知失败流程；死亡表现独立播放，EndPlay先清空监听。
     FETCombatDeathSealed OnDeathSealed;
 
 protected:
@@ -44,6 +49,20 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Combat Life")
     TSubclassOf<UETGA_HitReact> HitReactAbilityClass;
+
+    // 原地全身 Montage，关闭自动淡出以保持倒地终帧。未配置时冻结当前姿势。
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Combat Life")
+    TObjectPtr<UAnimMontage> DeathMontage;
+
+    // 只在敌人倒地后替换身体材质。未配置特效的旧敌人也会按时清理。
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Combat Life|Enemy")
+    TObjectPtr<UMaterialInterface> DeathDissolveMaterial;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Combat Life|Enemy")
+    TObjectPtr<UNiagaraSystem> DeathEmbers;
+
+    FTimerHandle EnemyDissolveTimer;
+    FTimerHandle SlopePoseTimer;
 
     // 观察归属与本组件授予的受击能力；撤销Ready只释放这组资源。
     TWeakObjectPtr<AEmberTrialCharacter> CharacterOwner;
@@ -67,5 +86,7 @@ private:
     void HandleHealthChanged(const FOnAttributeChangeData& Change);
     bool RequestHitReactInternal(const TCHAR* Reason);
     void CommitDeath(const TCHAR* Reason);
+    void AlignFallenMesh(const FHitResult& Floor, float Duration);
+    void BeginEnemyDissolve();
     void ClearOwnedDeadTag();
 };

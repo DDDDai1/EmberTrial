@@ -115,11 +115,21 @@ bool FETRelicListViewStressTest::RunTest(const FString& Parameters)
                 UETRelicListItem* Item = Interface ? Interface->GetListItem<UETRelicListItem>() : nullptr;
                 const UTextBlock* Name = Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("ItemNameText")));
                 const UTextBlock* Badge = Cast<UTextBlock>(Entry->GetWidgetFromName(TEXT("EquippedText")));
+                const UBorder* Tint = Cast<UBorder>(Entry->GetWidgetFromName(TEXT("SelectionBorder")));
+                const UBorder* Line = Cast<UBorder>(Entry->GetWidgetFromName(TEXT("SelectionLine")));
                 if (!TestTrue(TEXT("Displayed widget has a live item and bound labels"),
-                              IsValid(Item) && IsValid(Name) && IsValid(Badge)))
+                              IsValid(Item) && IsValid(Name) && IsValid(Badge) && IsValid(Tint) && IsValid(Line)))
                 {
                     return false;
                 }
+                // 首次显示也要核对，不能先发送一次“取消选择”把灰底问题盖掉。
+                const bool bSelected = List->GetSelectedItem() == Item;
+                TestTrue(TEXT("First paint and recycled entries show the actual selection"),
+                    Line->IsVisible() == bSelected && Tint->GetBrushColor().Equals(
+                        FLinearColor::FromSRGBColor(bSelected ? FColor(66, 51, 36) : FColor(26, 30, 34))));
+                TestTrue(TEXT("Row titles use the same palette before and after visiting a row"),
+                    Name->GetColorAndOpacity().GetSpecifiedColor().Equals(FLinearColor::FromSRGBColor(
+                        bSelected ? FColor(252, 210, 149) : FColor(243, 235, 221))));
                 const FETRelicListRow Row = Item->GetSnapshot();
                 const FString ExpectedBadge = Row.bEquippedInSlotA ? TEXT("槽 A 已装备") :
                     Row.bEquippedInSlotB ? TEXT("槽 B 已装备") : TEXT("未装备");
@@ -155,6 +165,11 @@ bool FETRelicListViewStressTest::RunTest(const FString& Parameters)
         };
 
         List->SetListItems(Items);
+        if (Pass == 1)
+        {
+            // 与 Presenter 设置初始选中项的先后顺序一致。
+            List->SetSelectedIndex(0);
+        }
         TickList();
         if (!CheckVisible())
         {

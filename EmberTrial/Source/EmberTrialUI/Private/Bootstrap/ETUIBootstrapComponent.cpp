@@ -12,6 +12,8 @@
 #include "Widgets/ETHealingHUDWidget.h"
 #include "Presenters/ETBreakPulsePresenter.h"
 #include "Widgets/ETBreakPulseHUDWidget.h"
+#include "TargetLock/ETTargetLockMarkerComponent.h"
+#include "Widgets/ETRelicAltarPromptWidget.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogETUIBootstrap, Log, All);
 
@@ -45,12 +47,42 @@ void UETUIBootstrapComponent::BeginPlay()
     RebuildStaminaWidget();
     RebuildHealingWidget();
     RebuildBreakPulseWidget();
+    if (APlayerController* Controller = ResolveLocalUIController())
+    {
+        AltarPrompt = CreateWidget<UETRelicAltarPromptWidget>(
+            Controller, UETRelicAltarPromptWidget::StaticClass());
+        if (AltarPrompt && !AltarPrompt->AddToPlayerScreen(6))
+        {
+            AltarPrompt = nullptr;
+        }
+    }
+}
+
+void UETUIBootstrapComponent::SetGameplayHUDSuppressed(bool bSuppressed)
+{
+    if (bUIShuttingDown) return;
+    if (AltarPrompt)
+    {
+        AltarPrompt->SetSuppressed(bSuppressed);
+    }
+    if (APlayerController* Controller = ResolveLocalUIController())
+    {
+        if (auto* Markers = Controller->FindComponentByClass<UETTargetLockMarkerComponent>())
+        {
+            Markers->SetHUDSuppressed(bSuppressed);
+        }
+    }
 }
 
 void UETUIBootstrapComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     // 先拒绝重入；让仍被外部引用的旧View立即停止接收事件。
     bUIShuttingDown = true;
+    if (AltarPrompt)
+    {
+        AltarPrompt->RemoveFromParent();
+        AltarPrompt = nullptr;
+    }
     RemoveBreakPulseWidget();
     RemoveHealingWidget();
     RemoveStaminaWidget();

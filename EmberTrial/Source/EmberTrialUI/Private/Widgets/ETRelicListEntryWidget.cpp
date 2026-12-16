@@ -12,27 +12,40 @@ void UETRelicListEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
         ItemHandle = Item->OnChanged.AddUObject(this, &ThisClass::HandleRowChanged, BoundItem);
         RenderRow(Item->GetSnapshot());
     }
+    // 新建的未选中行不会收到“选中状态变化”。首帧和复用时都主动同步一次。
+    ApplySelectionStyle(BoundItem.IsValid() && IsListItemSelected());
     IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
 }
 
 void UETRelicListEntryWidget::NativeOnItemSelectionChanged(const bool bIsSelected)
 {
+    ApplySelectionStyle(bIsSelected);
+    IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
+}
+
+void UETRelicListEntryWidget::ApplySelectionStyle(bool bSelected)
+{
     if (SelectionLine)
     {
-        SelectionLine->SetVisibility(bIsSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+        SelectionLine->SetVisibility(bSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
     }
     if (SelectionBorder)
     {
-        SelectionBorder->SetBrushColor(bIsSelected ? FLinearColor::FromSRGBColor(FColor(54, 47, 39))
-                                                  : FLinearColor::FromSRGBColor(FColor(26, 30, 34)));
+        SelectionBorder->SetBrushColor(FLinearColor::FromSRGBColor(
+            bSelected ? FColor(66, 51, 36) : FColor(26, 30, 34)));
     }
-    IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
+    if (ItemNameText)
+    {
+        // 维持标题可读性，只用暖金、底色和侧线表达当前项。装备标记单独表达槽位。
+        ItemNameText->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(
+            bSelected ? FColor(252, 210, 149) : FColor(243, 235, 221))));
+    }
 }
 
 void UETRelicListEntryWidget::NativeOnEntryReleased()
 {
     UnbindItem();
-    NativeOnItemSelectionChanged(false);
+    ApplySelectionStyle(false);
     IUserObjectListEntry::NativeOnEntryReleased();
 }
 

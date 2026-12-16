@@ -23,6 +23,7 @@ protected:
 
 private:
     void UnbindItem();
+    void ApplySelectionStyle(bool bSelected);
     void RenderRow(const FETRelicListRow& Row);
     void HandleRowChanged(const FETRelicListRow& Row, TWeakObjectPtr<UETRelicListItem> Source);
 

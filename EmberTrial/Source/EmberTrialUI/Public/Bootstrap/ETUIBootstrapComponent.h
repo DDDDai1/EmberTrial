@@ -6,6 +6,7 @@
 
 class APlayerController;
 class UETLifecycleStatusWidget;
+class UETRelicAltarPromptWidget;
 class UETHealthPresenter;
 class UETHealthHUDWidget;
 class UETStaminaPresenter;
@@ -22,6 +23,7 @@ class EMBERTRIALUI_API UETUIBootstrapComponent : public UActorComponent
 
 public:
     UETUIBootstrapComponent();
+    void SetGameplayHUDSuppressed(bool bSuppressed);
 
     // 重建只替换View，不重建Presenter，也不初始化玩法属性。
     UFUNCTION(BlueprintCallable, Category = "EmberTrial|UI")
@@ -83,6 +85,9 @@ protected:
 private:
     // 每次查询当前Owner；不缓存Controller / LocalPlayer，也不参与输入模式切换。
     APlayerController* ResolveLocalUIController() const;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UETRelicAltarPromptWidget> AltarPrompt;
 
     void RemoveStatusWidget();
     void RemoveHealthWidget();

@@ -5,6 +5,7 @@
 #include "ETRelicAltar.generated.h"
 
 class AEmberTrialCharacter;
+class UBoxComponent;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -27,6 +28,9 @@ public:
     // 空间只读查询不检查暂停；后续页面必须另核验身份 / 权限，不能凭它直接写装备。
     bool IsInReach(const AEmberTrialCharacter* PlayerBody) const;
 
+    // 提示跟随台面，范围预览和底座光圈都不参与高度计算。
+    FVector GetPromptAnchor() const;
+
 protected:
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
@@ -34,6 +38,7 @@ protected:
 
 private:
     friend class FETRelicAltarTest;
+    void FitBodyBlocker();
 
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Altar")
     TObjectPtr<UStaticMesh> HaloMesh;
@@ -52,6 +57,9 @@ private:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EmberTrial|Altar",
               meta = (AllowPrivateAccess = "true"))
     TObjectPtr<UStaticMeshComponent> Marker;
+
+    UPROPERTY(VisibleAnywhere, Category = "EmberTrial|Altar")
+    TObjectPtr<UBoxComponent> BodyBlocker;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EmberTrial|Altar",
               meta = (AllowPrivateAccess = "true"))

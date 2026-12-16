@@ -5,10 +5,12 @@
 #include "NiagaraSystem.h"
 #include "Characters/EmberTrialCharacter.h"
 #include "CollisionQueryParams.h"
+#include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogETRelicAltar, Log, All);
@@ -33,6 +35,17 @@ AETRelicAltar::AETRelicAltar()
     Marker->SetGenerateOverlapEvents(false);
     Marker->SetCanEverAffectNavigation(false);
 
+    // 仅挡角色和镜头。180 cm 的交互区与地面光圈都可以踏入。
+    BodyBlocker = CreateDefaultSubobject<UBoxComponent>(TEXT("BodyBlocker"));
+    BodyBlocker->SetupAttachment(Marker);
+    BodyBlocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BodyBlocker->SetCollisionObjectType(ECC_WorldDynamic);
+    BodyBlocker->SetCollisionResponseToAllChannels(ECR_Ignore);
+    BodyBlocker->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    BodyBlocker->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+    BodyBlocker->SetGenerateOverlapEvents(false);
+    BodyBlocker->CanCharacterStepUpOn = ECB_No;
+
     Label = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Label"));
     Label->SetupAttachment(AltarRoot);
     Label->SetRelativeLocation(FVector(0.0f, 0.0f, 100.0f));
@@ -42,11 +55,35 @@ AETRelicAltar::AETRelicAltar()
     Label->SetWorldSize(20.0f);
     Label->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Label->SetCanEverAffectNavigation(false);
+    Label->SetHiddenInGame(true);
+}
+
+void AETRelicAltar::FitBodyBlocker()
+{
+    // 模型以底面为原点。挂接在 Marker 上，旋转和缩放只继承一次。
+    const UStaticMesh* Mesh = Marker->GetStaticMesh();
+    if (!Mesh)
+    {
+        BodyBlocker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        return;
+    }
+    const FBox Bounds = Mesh->GetBoundingBox();
+    BodyBlocker->SetRelativeLocation(Bounds.GetCenter());
+    BodyBlocker->SetBoxExtent(Bounds.GetExtent(), false);
+    BodyBlocker->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+FVector AETRelicAltar::GetPromptAnchor() const
+{
+    const FBoxSphereBounds& Bounds = BodyBlocker->GetBounds();
+    constexpr double HeightAboveTop = 35.0;
+    return Bounds.Origin + FVector::UpVector * (Bounds.BoxExtent.Z + HeightAboveTop);
 }
 
 void AETRelicAltar::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
+    FitBodyBlocker();
     // 预览圆只辅助搭图；非法配置仍由真实查询拒绝，不靠编辑器Clamp保证正确性。
     RangePreview->SetSphereRadius(FMath::IsFinite(InteractionRadius)
         ? FMath::Max(0.0f, InteractionRadius) : 0.0f, false);
@@ -55,6 +92,9 @@ void AETRelicAltar::OnConstruction(const FTransform& Transform)
 void AETRelicAltar::BeginPlay()
 {
     Super::BeginPlay();
+    // 已保存的关卡实例不一定重跑构造脚本，启动时以最终网格为准。
+    FitBodyBlocker();
+    Label->SetHiddenInGame(true);
     if (bEnabled)
     {
         auto* Halo = ETWaymarkVisuals::Mount(*this, HaloMesh, TEXT("AltarHalo"));

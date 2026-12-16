@@ -266,6 +266,26 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         {
             return false;
         }
+        TestFalse(TEXT("No contact accent during windup"), Attack->bContactPlayed);
+        if (!TestTrue(TEXT("Confirmed player hit briefly checks this montage"),
+                      Until([Attack]() { return Attack->PreContactRate > 0.0f; }, 1.0f)))
+        {
+            return false;
+        }
+        const float UsualRate = Attack->PreContactRate;
+        const auto* ContactStage = Attack->FindPlayerStageMontageInstance();
+        TestTrue(TEXT("Health changed before the accent"), TargetASC->GetNumericAttribute(Health) < 1000.0f);
+        TestTrue(TEXT("Contact slows only the active stage"),
+                 ContactStage && ContactStage->GetPlayRate() > 0.0f && ContactStage->GetPlayRate() < UsualRate);
+        const float AtImpact = Position();
+        if (!TestTrue(TEXT("One input may be buffered during contact"), Body->RequestLightAttack()))
+        {
+            return false;
+        }
+        TestTrue(TEXT("Its deadline is a stage position, independent of world time"),
+                 FMath::IsNearlyEqual(Attack->BufferedUntilPosition, AtImpact + Attack->ComboBufferSeconds));
+        // Keep this context probe independent of the subsequent combo tests.
+        Attack->ClearBufferedInput();
         const FAnimNotifyEvent* HitWindow = Attack->ActiveMontage->Notifies.FindByPredicate(
             [](const FAnimNotifyEvent& Event)
             { return IsValid(Event.NotifyStateClass) && Event.NotifyStateClass->IsA<UETANS_AttackWindow>(); });
@@ -276,6 +296,10 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
         {
             return false;
         }
+        const auto* RecoveringStage = Attack->FindPlayerStageMontageInstance();
+        TestTrue(TEXT("Recovery has its own normal rate and no pending accent"),
+                 RecoveringStage && FMath::IsNearlyEqual(RecoveringStage->GetPlayRate(), UsualRate) &&
+                     !World->GetTimerManager().IsTimerActive(Attack->ContactTimer));
         TestTrue(TEXT("Valid stage context accepts combo query"), Attack->CanAcceptComboInput());
         TestTrue(TEXT("Valid recovery accepts dodge query"), Attack->CanCancelIntoDodge());
         auto CheckContextRejected = [this, Attack](const TCHAR* Reason)
@@ -457,6 +481,35 @@ bool FETLightComboFlowTest::RunTest(const FString& Parameters)
             return false;
         }
         CheckDamage(2);
+
+        // Input has the same useful animation window on a miss and a confirmed hit.
+        for (const bool bContact : {false, true})
+        {
+            Reset();
+            Target->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+            const float InputAt = ComboStart - Attack->ComboBufferSeconds + 2.0f * StepSeconds;
+            if (!Start() || !Until([&Position, InputAt]() { return Position() >= InputAt; }, 1.0f) ||
+                !TestFalse(TEXT("No contact before the input"), Attack->bContactPlayed) ||
+                !TestTrue(TEXT("Input near the start of the buffer is accepted"), Body->RequestLightAttack()))
+            {
+                return false;
+            }
+            // Enter the trace after input, so the contact pause falls inside its lifetime.
+            if (bContact)
+            {
+                Target->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Overlap);
+            }
+            if (!Advance(2.0f * StepSeconds) ||
+                !TestTrue(TEXT("Input remains pending"), Attack->bHasBufferedInput) ||
+                !TestEqual(TEXT("Only a hit slows the pending stage"), Attack->PreContactRate > 0.0f, bContact) ||
+                !TestTrue(TEXT("Both inputs connect to stage two"),
+                          Until([Attack]() { return Attack->ActiveStageIndex == 1; }, .6f)) ||
+                !Idle())
+            {
+                return false;
+            }
+            CheckDamage(bContact ? 2 : 0);
+        }
 
         Reset();
         if (!Start() || !Until([Attack]() { return Attack->bComboWindowOpen; }, 1.0f) ||

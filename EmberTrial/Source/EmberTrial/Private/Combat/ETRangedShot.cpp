@@ -81,6 +81,18 @@ AETCombatProjectile* ETRangedShot::TryFire(
         }
 
         Origin = Mesh->GetSocketLocation(LaunchSocket);
+        // A focus may project beyond the palm. Sample it once at release, before either
+        // visibility test. Other outfits, unrelated sockets and bare hands stay compatible.
+        static const FName CastOriginTag(TEXT("ET.CastOrigin"));
+        for (const USceneComponent* Child : Mesh->GetAttachChildren())
+        {
+            if (IsValid(Child) && Child->IsRegistered() && Child->GetOwner() == Source &&
+                Child->GetAttachSocketName() == LaunchSocket && Child->ComponentHasTag(CastOriginTag))
+            {
+                Origin = Child->GetComponentLocation();
+                break;
+            }
+        }
         FCollisionQueryParams Query(SCENE_QUERY_STAT(ETRangedShotSocketSight), false, Source);
         Query.AddIgnoredActor(Target);
         // 挂点可能在模型前方，防止手部穿过遮挡物时越墙发射。

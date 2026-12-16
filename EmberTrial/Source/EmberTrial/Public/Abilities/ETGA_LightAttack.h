@@ -121,6 +121,10 @@ private:
     TWeakObjectPtr<UAnimNotifyState> ActiveComboWindow;
     FDelegateHandle TraceHitHandle;
     FTimerHandle TransitionTimer;
+    // A brief, montage-local contact accent, once per stage even against a group.
+    FTimerHandle ContactTimer;
+    float PreContactRate = 0.0f;
+    bool bContactPlayed = false;
     // 三层身份分别拒绝旧命中、旧激活与旧段回调，不可合为一个序号。
     uint32 ActiveTraceSerial = 0;
     uint32 ActivationSerial = 0;
@@ -132,7 +136,8 @@ private:
     float ActiveBaseAttackDamage = 0.0f;
     float ActiveLightAttackBonus = 0.0f;
     // 输入 / 窗口状态与推进重入保护，只在当前激活内有效。
-    double BufferedInputExpiresAt = 0.0;
+    // In montage seconds. A confirmed impact must not consume the player's combo buffer.
+    float BufferedUntilPosition = 0.0f;
     bool bHasBufferedInput = false;
     bool bComboWindowOpen = false;
     bool bComboWindowPassed = false;
@@ -145,13 +150,15 @@ private:
     bool HasValidDamageConfiguration() const;
     bool TryCaptureDamageBonus(const AEmberTrialCharacter* Body, float& OutBonus) const;
     bool HasNextStage() const;
-    bool CanAcceptComboInput() const;
+    bool CanAcceptComboInput(float* OutPosition = nullptr) const;
     bool StartStage(int32 Index);
     void ClearBufferedInput();
     void ClearStageResources();
     void TryConsumeBufferedInput();
     void HandleQueuedTransition(uint32 ExpectedActivation, uint32 ExpectedStage);
     void HandleTraceHit(uint32 Serial, const FHitResult& Hit);
+    void AccentContact(AEmberTrialCharacter& Source);
+    void RestoreContactRate();
     UFUNCTION()
     void HandleMontageCompleted();
     UFUNCTION()

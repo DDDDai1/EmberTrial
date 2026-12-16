@@ -7,6 +7,7 @@
 #include "ETPracticeActionComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraTypes.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -840,6 +841,38 @@ void AEmberTrialCharacter::ReleaseSprint()
     {
         Movement->ReleaseSprint();
     }
+}
+
+void AEmberTrialCharacter::NotifyLightContact(int32 Stage)
+{
+    if (ContactCameraScale > 0.0f && IsPlayerControlled() && IsLocallyControlled() && GetWorld())
+    {
+        LastLightContact = GetWorld()->GetTimeSeconds();
+        LightContactStage = Stage;
+    }
+}
+
+void AEmberTrialCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime, OutResult);
+    if (LightContactStage == INDEX_NONE || !GetWorld())
+    {
+        return;
+    }
+
+    // A single damped pulse, sampled in game time so pausing also freezes the recoil.
+    const bool bFinisher = LightContactStage >= 2;
+    const float T = (GetWorld()->GetTimeSeconds() - LastLightContact) / (bFinisher ? 0.16 : 0.13);
+    if (T < 0.0f || T >= 1.0f || IsCombatDead() || !IsPlayerControlled() || !IsLocallyControlled())
+    {
+        LightContactStage = INDEX_NONE;
+        return;
+    }
+
+    const float Impulse = ContactCameraScale * FMath::Sin(1.8f * PI * T) * FMath::Square(1.0f - T);
+    OutResult.Rotation.Pitch += Impulse * (bFinisher ? 0.68f : 0.36f);
+    OutResult.Rotation.Yaw += Impulse * (bFinisher ? 0.0f : (LightContactStage == 0 ? 0.24f : -0.24f));
+    OutResult.FOV -= Impulse * (bFinisher ? 1.8f : 1.15f);
 }
 
 bool AEmberTrialCharacter::CanAcceptLocomotionInput() const

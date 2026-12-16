@@ -235,6 +235,12 @@ class EMBERTRIAL_API AEmberTrialCharacter : public ACharacter, public IAbilitySy
               meta = (AllowPrivateAccess = "true"))
     EETCombatTeam CombatTeam = EETCombatTeam::Neutral;
 
+    // A confirmed contact only perturbs the rendered view. Never steer the pawn or lock camera.
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Camera", meta = (ClampMin = "0", ClampMax = "1"))
+    float ContactCameraScale = 1.0f;
+    double LastLightContact = -1.0;
+    int32 LightContactStage = INDEX_NONE;
+
 public:
     // ---- 只读快照 / 就绪事件与正式动作命令 ----
     AEmberTrialCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
@@ -243,6 +249,8 @@ public:
     bool CanAcceptMovementInput() const;
     bool IsWalkingHealActive() const;
     void ReleaseSprint();
+    void NotifyLightContact(int32 Stage);
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 

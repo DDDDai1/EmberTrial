@@ -19,11 +19,14 @@
 #include "AIController.h"
 #include "Engine/World.h"
 #include "Math/NumericLimits.h"
+#include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogETLightAttack, Log, All);
 
 namespace
 {
+constexpr float LightContactRateScale = 0.23f;
+
 bool CanPlayAttackMontage(const UAnimMontage& Montage, const UAnimInstance& Anim,
                           bool bPlayerCombo)
 {
@@ -346,14 +349,23 @@ const FAnimMontageInstance* UETGA_LightAttack::FindPlayerStageMontageInstance() 
                : nullptr;
 }
 
-bool UETGA_LightAttack::CanAcceptComboInput() const
+bool UETGA_LightAttack::CanAcceptComboInput(float* OutPosition) const
 {
     if (!IsActive() || !CurrentActorInfo || !bEnableCombo || bEndingAttack || bStartingStage ||
         !HasNextStage())
     {
         return false;
     }
-    return FindPlayerStageMontageInstance() != nullptr;
+    const FAnimMontageInstance* Instance = FindPlayerStageMontageInstance();
+    if (!Instance || !FMath::IsFinite(Instance->GetPosition()))
+    {
+        return false;
+    }
+    if (OutPosition)
+    {
+        *OutPosition = Instance->GetPosition();
+    }
+    return true;
 }
 
 bool UETGA_LightAttack::OwnsActiveStageRootMotion(const UAnimInstance& Anim) const
@@ -401,24 +413,20 @@ bool UETGA_LightAttack::CanCancelIntoDodge() const
 void UETGA_LightAttack::ClearBufferedInput()
 {
     bHasBufferedInput = false;
-    BufferedInputExpiresAt = 0.0;
+    BufferedUntilPosition = 0.0f;
 }
 
 bool UETGA_LightAttack::TryBufferComboInput()
 {
-    if (!CanAcceptComboInput() || bTransitionPending || bComboWindowPassed)
-    {
-        return false;
-    }
-    UWorld* World = GetWorld();
-    if (!IsValid(World))
+    float Position = 0.0f;
+    if (bTransitionPending || bComboWindowPassed || !CanAcceptComboInput(&Position))
     {
         return false;
     }
     bHasBufferedInput = true;
-    BufferedInputExpiresAt = double(World->GetTimeSeconds()) + ComboBufferSeconds;
-    UE_LOG(LogETLightAttack, Display, TEXT("[M2-03B] Input buffered Stage=%d Expires=%.3f"),
-           ActiveStageIndex + 1, BufferedInputExpiresAt);
+    BufferedUntilPosition = Position + ComboBufferSeconds;
+    UE_LOG(LogETLightAttack, Display, TEXT("[M2-03B] Input buffered Stage=%d UntilPosition=%.3f"),
+           ActiveStageIndex + 1, BufferedUntilPosition);
     TryConsumeBufferedInput();
     return true; // Accepted input can still expire before the window opens.
 }
@@ -460,7 +468,8 @@ void UETGA_LightAttack::HandleComboWindow(USkeletalMeshComponent* Mesh,
 
 void UETGA_LightAttack::TryConsumeBufferedInput()
 {
-    if (!bComboWindowOpen || !bHasBufferedInput || bTransitionPending || !CanAcceptComboInput())
+    float Position = 0.0f;
+    if (!bComboWindowOpen || !bHasBufferedInput || bTransitionPending || !CanAcceptComboInput(&Position))
     {
         return;
     }
@@ -469,7 +478,7 @@ void UETGA_LightAttack::TryConsumeBufferedInput()
     {
         return;
     }
-    if (double(World->GetTimeSeconds()) > BufferedInputExpiresAt)
+    if (Position > BufferedUntilPosition)
     {
         ClearBufferedInput();
         UE_LOG(LogETLightAttack, Display, TEXT("[M2-03B] Buffered input expired Stage=%d"),
@@ -520,6 +529,8 @@ void UETGA_LightAttack::HandleQueuedTransition(uint32 ExpectedActivation, uint32
 
 void UETGA_LightAttack::ClearStageResources()
 {
+    RestoreContactRate();
+    bContactPlayed = false;
     const uint32 ClearingActivation = ActivationSerial;
     const uint32 ClearingStage = StageSerial;
     UAbilityTask_PlayMontageAndWait* OldTask = MontageTask;
@@ -833,6 +844,51 @@ void UETGA_LightAttack::EndAbility(const FGameplayAbilitySpecHandle Handle,
 
 // ---- 玩家 / 敌人共用的真实伤害提交入口 ----
 
+void UETGA_LightAttack::AccentContact(AEmberTrialCharacter& Source)
+{
+    UWorld* World = Source.GetWorld();
+    if (bContactPlayed || !World || !FindPlayerStageMontageInstance())
+    {
+        return;
+    }
+
+    UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
+    FAnimMontageInstance* Instance = Anim->GetMontageInstanceForID(ActiveMontageInstanceID);
+    if (!Instance || !Instance->IsPlaying() || Instance->GetPlayRate() <= 0.0f)
+    {
+        return;
+    }
+
+    bContactPlayed = true;
+    Source.NotifyLightContact(ActiveStageIndex);
+    PreContactRate = Instance->GetPlayRate();
+    Instance->SetPlayRate(PreContactRate * LightContactRateScale);
+    const float Duration = ActiveStageIndex >= 2 ? 0.055f : 0.038f;
+    World->GetTimerManager().SetTimer(ContactTimer, this, &ThisClass::RestoreContactRate, Duration, false);
+}
+
+void UETGA_LightAttack::RestoreContactRate()
+{
+    if (PreContactRate <= 0.0f)
+    {
+        return;
+    }
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ContactTimer);
+    }
+
+    // An interrupt can replace the montage or give control of playback to another action.
+    UAnimInstance* Anim = CurrentActorInfo ? CurrentActorInfo->GetAnimInstance() : nullptr;
+    FAnimMontageInstance* Instance = IsValid(Anim) ? Anim->GetMontageInstanceForID(ActiveMontageInstanceID) : nullptr;
+    if (Instance && Instance->Montage == ActiveMontage &&
+        FMath::IsNearlyEqual(Instance->GetPlayRate(), PreContactRate * LightContactRateScale))
+    {
+        Instance->SetPlayRate(PreContactRate);
+    }
+    PreContactRate = 0.0f;
+}
+
 void UETGA_LightAttack::HandleTraceHit(uint32 Serial, const FHitResult& Hit)
 {
     if (!IsActive() || Serial == 0 || Serial != ActiveTraceSerial || !CurrentActorInfo)
@@ -888,6 +944,11 @@ void UETGA_LightAttack::HandleTraceHit(uint32 Serial, const FHitResult& Hit)
            Result.MaxAfter, ActualDamage);
 
     // The trace already deduplicates contacts per stage. Use the health delta to exclude rejected hits.
+    if (Result.bApplied && ActualDamage > 0.0f && IsValid(Source) && IsActive() &&
+        Serial == ActiveTraceSerial && !bEndingAttack)
+    {
+        AccentContact(*Source);
+    }
     if (ConfirmedHitSound && Result.bApplied && ActualDamage > 0.0f && IsValid(Source))
     {
         UGameplayStatics::PlaySoundAtLocation(Source, ConfirmedHitSound, Hit.ImpactPoint);

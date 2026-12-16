@@ -157,6 +157,21 @@ bool FETRangedShotTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Successful impact consumes projectile"), WeakShot.IsValid());
     TestEqual(TEXT("Actual ranged damage"), TargetASC->GetNumericAttribute(Health), 88.0f);
     TestEqual(TEXT("Actual ranged damage updates Base"), TargetASC->GetNumericAttributeBase(Health), 88.0f);
+
+    USceneComponent* Focus = NewObject<USceneComponent>(Source);
+    Focus->SetupAttachment(Source->GetMesh(), Config.LaunchSocket);
+    Focus->ComponentTags.Add(TEXT("ET.CastOrigin"));
+    Focus->SetRelativeLocation(FVector(-24.0, 6.0, 1.0));
+    Focus->RegisterComponent();
+    AETCombatProjectile* FocusShot = ETRangedShot::TryFire(Source, Target, Config);
+    if (TestNotNull(TEXT("Equipped caster can still fire"), FocusShot))
+    {
+        TestTrue(TEXT("Sample the focus centre, not the old palm"),
+                 FocusShot->GetActorLocation().Equals(Focus->GetComponentLocation(), 0.01) &&
+                 !FocusShot->GetActorLocation().Equals(Origin, 0.01));
+        FocusShot->Destroy();
+    }
+    Focus->DestroyComponent();
     if (!Fixture.EndPlayInTestWorld())
     {
         Fixture.ForwardErrorMessages(this);

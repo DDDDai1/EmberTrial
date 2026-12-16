@@ -5,6 +5,7 @@
 #include "ETTargetLockCameraComponent.generated.h"
 
 class UETTargetLockComponent;
+class AEmberTrialCharacter;
 class APawn;
 class USpringArmComponent;
 
@@ -62,6 +63,10 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Target Lock Camera", meta = (Units = "cm"))
     FVector ShoulderOffset = FVector(0.0, 75.0, 55.0);
 
+    // 未锁定时只为被玩家遮住的施法者让出空间。Y 设为 0 可保持原自由镜头。
+    UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Target Lock Camera", meta = (Units = "cm"))
+    FVector FreeCastOffset = FVector(0.0, 90.0, 36.0);
+
     UPROPERTY(EditDefaultsOnly, Category = "EmberTrial|Target Lock Camera",
               meta = (ClampMin = "0.0", ClampMax = "100.0", Units = "cm"))
     float TargetFocusHeight = 45.0f;
@@ -69,9 +74,14 @@ private:
     // 只保存本组件临时取得的臂偏移，换身体 / 失活 / 结束时原值归还。
     TWeakObjectPtr<USpringArmComponent> ShoulderBoom;
     FVector SavedSocketOffset = FVector::ZeroVector;
+    float FreeViewReviewIn = 0.f;
+    int32 FreeViewSide = 0;
     bool bEndingPlay = false;
 
     bool HasValidSettings() const;
+    static int32 ChooseCastingSide(const FVector& Player, const FVector& Caster, int32 Previous);
+    int32 FindCoveredCaster(const AEmberTrialCharacter& Player, const USpringArmComponent& Boom,
+                            const FRotator& View) const;
     void UpdateShoulderOffset(USpringArmComponent* Boom, float DeltaSeconds);
     void ReturnShoulderOffset(float DeltaSeconds);
     void RestoreShoulderOffset();

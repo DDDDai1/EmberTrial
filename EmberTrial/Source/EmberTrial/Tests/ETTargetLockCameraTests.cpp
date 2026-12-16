@@ -230,6 +230,29 @@ bool FETTargetLockCameraRulesTest::RunTest(const FString& Parameters)
     const FVector SecondBase(1, -2, 3);
     FirstBoom->SocketOffset = FirstBase;
     SecondBoom->SocketOffset = SecondBase;
+    const FVector Hero(400, 0, 45);
+    auto Side = [&Hero](const FVector& Caster, int32 Last = 0)
+    {
+        return UETTargetLockCameraComponent::ChooseCastingSide(Hero, Caster, Last);
+    };
+    TestEqual(TEXT("Clear the centre from the right"), Side({900, 0, 75}), 1);
+    TestEqual(TEXT("Do not cover the exposed left side"), Side({900, -65, 75}), -1);
+    TestEqual(TEXT("No oscillation across centre"), Side({900, -30, 75}, 1), 1);
+    TestEqual(TEXT("Release an occluding shoulder to the left"), Side({900, -112.5, 56.25}, 1), 0);
+    TestEqual(TEXT("Release an occluding shoulder to the right"), Side({900, 112.5, 56.25}, -1), 0);
+    TestEqual(TEXT("Keep a crossing cast in view"), Side({900, -65, 75}, 1), -1);
+    TestEqual(TEXT("Do not follow targets off axis"), Side({900, -190, 75}, -1), 0);
+    TestEqual(TEXT("Ignore targets behind the player"), Side({300, 0, 45}), 0);
+    TestEqual(TEXT("Ignore targets clear of the silhouette above"), Side({900, 0, 370}), 0);
+    TestEqual(TEXT("Free view has its own hysteresis"), Side({900, 118, 45}, 1), 1);
+    TestEqual(TEXT("Do not acquire outside the inner band"), Side({900, 118, 45}), 0);
+    Rig->FreeViewSide = 1;
+    Rig->UpdateShoulderOffset(FirstBoom, 10.f);
+    TestTrue(TEXT("Free shoulder is relative to original boom"),
+             FirstBoom->SocketOffset.Equals(FirstBase + Rig->FreeCastOffset, .001));
+    Rig->RestoreShoulderOffset();
+    TestTrue(TEXT("Clear free framing and return base"),
+             FirstBoom->SocketOffset == FirstBase && Rig->FreeViewSide == 0);
     Rig->UpdateShoulderOffset(FirstBoom, .1f);
     TestTrue(TEXT("Entry smoothly moves toward the right shoulder"),
              FirstBoom->SocketOffset.Y > FirstBase.Y &&

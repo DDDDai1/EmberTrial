@@ -12,6 +12,8 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/EmberTrialCharacter.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -39,8 +41,8 @@ bool FETRelicAltarTest::RunTest(const FString& Parameters)
     AEmberTrialCharacter* Body = World->SpawnActor<AEmberTrialCharacter>(
         FVector(0, 0, 200), FRotator::ZeroRotator, Spawn);
     AETPlayerController* PC = World->SpawnActor<AETPlayerController>();
-    AETRelicAltar* Near = World->SpawnActor<AETRelicAltar>(
-        FVector(100, 0, 200), FRotator::ZeroRotator, Spawn);
+    const FVector NearLocation(120, 0, 200);
+    AETRelicAltar* Near = World->SpawnActor<AETRelicAltar>(NearLocation, FRotator::ZeroRotator, Spawn);
     AETRelicAltar* Far = World->SpawnActor<AETRelicAltar>(
         FVector(150, 0, 200), FRotator::ZeroRotator, Spawn);
     UETRelicAltarSubsystem* Registry = World->GetSubsystem<UETRelicAltarSubsystem>();
@@ -54,6 +56,10 @@ bool FETRelicAltarTest::RunTest(const FString& Parameters)
     Body->LightAttackAbilityClass = UETGA_LightAttack::StaticClass();
     PC->SetAsLocalPlayerController();
     PC->Possess(Body);
+    UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT(
+        "/Game/EmberTrial/Art/Props/RelicAltar/SM_ET_RelicAltar.SM_ET_RelicAltar"));
+    if (!TestNotNull(TEXT("Production altar mesh"), Mesh)) return false;
+    Near->Marker->SetStaticMesh(Mesh);
     TestNull(TEXT("Before BeginPlay no usable altar"), Registry->FindAvailableAltar(Body));
     if (!Fixture.BeginPlayInTestWorld())
     {
@@ -64,6 +70,26 @@ bool FETRelicAltarTest::RunTest(const FString& Parameters)
     Body->GetCharacterMovement()->DisableMovement();
     TestTrue(TEXT("Initial in range works without overlap event"), Registry->FindAvailableAltar(Body) == Near);
     TestTrue(TEXT("Direct eligibility agrees"), Near->CanUseAltar(Body));
+    // 用真实角色胶囊横穿台身与两侧净空，不用交互球或渲染包围盒代替实挡。
+    FHitResult BodyHit;
+    const FVector Start(-100, 0, 296);
+    const FVector End(330, 0, 296);
+    Body->SetActorLocation(Start);
+    Body->SetActorLocation(End, true, &BodyHit);
+    TestTrue(TEXT("Swept capsule stops at the altar, inside E range"),
+        BodyHit.IsValidBlockingHit() && BodyHit.GetComponent() == Near->BodyBlocker.Get() &&
+        Body->GetActorLocation().X < NearLocation.X && Registry->FindAvailableAltar(Body) == Near);
+    TestTrue(TEXT("E anchor sits above the marker"), Near->GetPromptAnchor().Z >
+        NearLocation.Z + Mesh->GetBoundingBox().Max.Z);
+    for (const double Side : {-125.0, 125.0})
+    {
+        const FVector Offset(0, Side, 0);
+        Body->SetActorLocation(Start + Offset);
+        Body->SetActorLocation(End + Offset, true, &BodyHit);
+        TestTrue(TEXT("Walk past the pedestal inside the interaction radius"),
+            !BodyHit.bBlockingHit && Body->GetActorLocation().Equals(End + Offset, 0.1));
+    }
+    Body->SetActorLocation(FVector(0, 0, 200));
     // ---- 本专项只测Core意图，不用无Viewport夹具伪装已打开UMG页面 ----
     {
         int32 IntentCount = 0;
@@ -87,10 +113,10 @@ bool FETRelicAltarTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Disabled nearest falls back"), Registry->FindAvailableAltar(Body) == Far);
     Near->bEnabled = true;
     Near->MaxVerticalDistance = 10.0f;
-    Near->SetActorLocation(FVector(100, 0, 220));
+    Near->SetActorLocation(NearLocation + FVector(0, 0, 20));
     TestFalse(TEXT("Different floor rejected"), Near->IsInReach(Body));
     Near->MaxVerticalDistance = 180.0f;
-    Near->SetActorLocation(FVector(100, 0, 200));
+    Near->SetActorLocation(NearLocation);
     Near->InteractionRadius = 0.0f;
     TestFalse(TEXT("Invalid radius rejected"), Near->CanUseAltar(Body));
     Near->InteractionRadius = 180.0f;

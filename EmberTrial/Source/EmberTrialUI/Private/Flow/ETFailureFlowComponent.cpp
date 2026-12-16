@@ -1,5 +1,6 @@
 #include "Flow/ETFailureFlowComponent.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Bootstrap/ETUIBootstrapComponent.h"
 #include "Characters/EmberTrialCharacter.h"
 #include "Combat/ETCombatLifeComponent.h"
 #include "Engine/GameInstance.h"
@@ -562,6 +563,10 @@ void UETFailureFlowComponent::NotifyMenuState()
 {
     if (HasCurrentContext())
     {
+        if (auto* Bootstrap = ControllerOwner->FindComponentByClass<UETUIBootstrapComponent>())
+        {
+            Bootstrap->SetGameplayHUDSuppressed(IsValid(PauseWidget.Get()) || IsValid(FailureWidget.Get()));
+        }
         ControllerOwner->OnGameMenuStateChanged();
     }
 }

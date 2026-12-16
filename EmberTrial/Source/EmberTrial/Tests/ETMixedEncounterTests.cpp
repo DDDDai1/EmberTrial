@@ -106,6 +106,11 @@ bool FETMixedEncounterTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Second death opens exit"), Encounter->State == EState::Cleared &&
                                               Encounter->Remaining.IsEmpty() &&
                                               !Encounter->ExitGate->IsCollisionEnabled());
+    for (const auto& Enemy : Enemies)
+    {
+        TestTrue(TEXT("Falling enemies are present but never block the exit"),
+                 Enemy.IsValid() && Enemy->IsCombatDead() && !Enemy->GetActorEnableCollision());
+    }
     Player->SetActorLocation(FVector(-500, 0, 0));
     Player->SetActorLocation(FVector(0, 0, 0));
     TestTrue(TEXT("Reentry after clearing remains cleared"), Encounter->State == EState::Cleared &&
@@ -116,6 +121,28 @@ bool FETMixedEncounterTest::RunTest(const FString& Parameters)
     Player->SetActorLocation(FVector(0, -700, 0));
     TestTrue(TEXT("Duplicate spawn points fail before spawning and leave exit passable"),
              Invalid->State == EState::Failed && Invalid->Remaining.IsEmpty() && !Invalid->ExitGate->IsCollisionEnabled());
+
+    // 事件清场与表现清理独立。在无渲染的测试世界里也必须执行延时销毁。
+    Kill(Player);
+    for (int32 Step = 1; Step <= 80; ++Step)
+    {
+        if (!Fixture.TickTestWorld(0.05f))
+        {
+            Fixture.ForwardErrorMessages(this);
+            return false;
+        }
+        if (Step == 4)
+        {
+            TestTrue(TEXT("Both actors survive the start of the fall"),
+                     Enemies[0].IsValid() && Enemies[1].IsValid());
+        }
+    }
+    TestTrue(TEXT("Both enemies retire after the fall and ash"),
+             !Enemies[0].IsValid() && !Enemies[1].IsValid());
+    TestTrue(TEXT("The player and the neutral target are not retired"),
+             IsValid(Player) && Player->IsCombatDead() && IsValid(Neutral) && Neutral->IsCombatDead());
+    TestTrue(TEXT("Delayed removal cannot fail the cleared encounter or reclose the gate"),
+             Encounter->HasCleared() && !Encounter->ExitGate->IsCollisionEnabled());
     if (!Fixture.EndPlayInTestWorld())
     {
         Fixture.ForwardErrorMessages(this);
